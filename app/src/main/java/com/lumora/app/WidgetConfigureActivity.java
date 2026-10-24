@@ -22,7 +22,7 @@ import java.util.List;
 public final class WidgetConfigureActivity extends Activity {
     private int widgetId;
     private AppState app;
-    private Spinner source, style, selection, theme;
+    private Spinner source, style, selection, theme, badge, palette;
     private CheckBox daily, personal, photos, notes, fullImage;
     private Button save;
     private TextView status;
@@ -56,6 +56,13 @@ public final class WidgetConfigureActivity extends Activity {
         style.setSelection(config.style);
         theme = spinner(page, "展厅外观", WidgetExhibit.THEMES);
         theme.setSelection(config.theme);
+        badge = spinner(page, "徽章轮廓（展示架始终使用圆章）", KeepsakeRenderer.SHAPES);
+        badge.setSelection(config.badgeShape);
+        String[] palettes = new String[KeepsakeRenderer.PALETTES.length + 1];
+        palettes[0] = "保留当前自定义配色";
+        System.arraycopy(KeepsakeRenderer.PALETTES, 0, palettes, 1, KeepsakeRenderer.PALETTES.length);
+        palette = spinner(page, "流麻配色 · 更多颜色可在互动工作室调节", palettes);
+        page.addView(Ui.text(this, "圆章架、弹性吧唧、琉光流麻支持桌面点按换姿态；点击画面进入拖动、旋转和声音互动。完整构图选项用于光景与三联样式。", 13, Ui.MUTED));
         personal = check(page, "只展出我的收藏 · 隐藏示例", config.personalOnly);
         photos = check(page, "只展出照片藏品", config.photosOnly);
         notes = check(page, "只展出写有手记的藏品", config.notesOnly);
@@ -106,6 +113,9 @@ public final class WidgetConfigureActivity extends Activity {
             source.setSelection(state.getInt("source", config.source));
             style.setSelection(state.getInt("style", config.style));
             theme.setSelection(state.getInt("theme", config.theme));
+            badge.setSelection(state.getInt("badge", config.badgeShape));
+            config.liquidA = state.getInt("liquidA", config.liquidA);
+            config.liquidB = state.getInt("liquidB", config.liquidB);
             daily.setChecked(state.getBoolean("daily", config.daily));
             personal.setChecked(state.getBoolean("personal", config.personalOnly));
             photos.setChecked(state.getBoolean("photos", config.photosOnly));
@@ -117,7 +127,7 @@ public final class WidgetConfigureActivity extends Activity {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { updateSummary(); }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         };
-        for (Spinner spinner : new Spinner[]{source, style, theme, selection}) spinner.setOnItemSelectedListener(changes);
+        for (Spinner spinner : new Spinner[]{source, style, theme, selection, badge, palette}) spinner.setOnItemSelectedListener(changes);
         for (CheckBox check : new CheckBox[]{daily, personal, photos, notes, fullImage}) {
             check.setOnCheckedChangeListener((button, checked) -> updateSummary());
         }
@@ -138,6 +148,12 @@ public final class WidgetConfigureActivity extends Activity {
         config.source = source.getSelectedItemPosition();
         config.style = style.getSelectedItemPosition();
         config.theme = theme.getSelectedItemPosition();
+        config.badgeShape = badge.getSelectedItemPosition();
+        int selectedPalette = palette.getSelectedItemPosition() - 1;
+        if (selectedPalette >= 0 && selectedPalette < KeepsakeRenderer.PALETTES.length) {
+            config.liquidA = KeepsakeRenderer.COLOR_A[selectedPalette];
+            config.liquidB = KeepsakeRenderer.COLOR_B[selectedPalette];
+        }
         config.daily = daily.isChecked();
         config.personalOnly = personal.isChecked();
         config.photosOnly = photos.isChecked();
@@ -207,6 +223,10 @@ public final class WidgetConfigureActivity extends Activity {
         out.putInt("source", source.getSelectedItemPosition());
         out.putInt("style", style.getSelectedItemPosition());
         out.putInt("theme", theme.getSelectedItemPosition());
+        out.putInt("badge", badge.getSelectedItemPosition());
+        readChoices();
+        out.putInt("liquidA", config.liquidA);
+        out.putInt("liquidB", config.liquidB);
         out.putBoolean("daily", daily.isChecked());
         out.putBoolean("personal", personal.isChecked());
         out.putBoolean("photos", photos.isChecked());

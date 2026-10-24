@@ -20,7 +20,7 @@ final class WidgetAppearance {
         views.setInt(R.id.widget_root, "setBackgroundResource", theme == 1
             ? R.drawable.widget_bg_night : theme == 2 ? R.drawable.widget_bg_sand : R.drawable.widget_bg);
         for (int id : new int[]{R.id.widget_title, R.id.widget_note, R.id.widget_previous,
-                R.id.widget_next, R.id.widget_configure}) views.setTextColor(id, ink);
+                R.id.widget_next, R.id.widget_configure, R.id.widget_interact}) views.setTextColor(id, ink);
         views.setTextColor(R.id.widget_sub, muted);
         views.setTextColor(R.id.widget_brand, theme == 1 ? 0xffdfc28b : 0xff8c5935);
         views.setInt(R.id.widget_art, "setBackgroundColor", paper(theme));

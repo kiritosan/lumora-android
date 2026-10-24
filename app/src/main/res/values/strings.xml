@@ -9,6 +9,9 @@
     <string name="widget_wide_desc">横向光桌，在桌面浏览藏品与展签。</string>
     <string name="widget_next_desc">浏览下一件藏品</string>
     <string name="widget_previous">← 上件</string>
+    <string name="keepsake_name">拾光 · 掌心工作室</string>
+    <string name="widget_interact">拨动流光</string>
+    <string name="widget_interact_desc">变换桌面展品姿态，点击画面打开完整互动</string>
     <string name="widget_previous_desc">在当前展览范围内浏览上一件藏品</string>
     <string name="widget_brand">LUMORA / 藏馆</string>
     <string name="widget_configure">布展</string>

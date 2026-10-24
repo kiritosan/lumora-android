@@ -71,6 +71,16 @@
             android:textSize="12sp"
             android:visibility="gone" />
         <TextView
+            android:id="@+id/widget_interact"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/widget_interact"
+            android:contentDescription="@string/widget_interact_desc"
+            android:textSize="12sp"
+            android:visibility="gone" />
+        <TextView
             android:id="@+id/widget_next"
             android:layout_width="0dp"
             android:layout_height="match_parent"

@@ -42,6 +42,8 @@ public final class StagePanel extends FrameLayout {
         void onSelectionChanged(String itemId);
 
         default void onOpenTactileStudy(List<Item> items) { }
+
+        default void onOpenKeepsakeStudio(List<Item> items) { }
     }
 
     /** 背面火漆黄铜藏书章（純 Canvas 矢量精绘）。 */
@@ -344,6 +346,16 @@ public final class StagePanel extends FrameLayout {
         experience.addView(hgap(ctx));
         experience.addView(shuffleB, weightLp());
         content.addView(experience);
+        content.addView(Ui.spacer(ctx, 10));
+        Button atelier = Ui.button(ctx, "徽章与流麻 · 进入掌心工作室", true);
+        atelier.setId(R.id.stage_keepsake);
+        atelier.setOnClickListener(v -> {
+            if (order.isEmpty()) return;
+            List<Item> exhibition = new ArrayList<>();
+            for (int i = 0; i < Math.min(6, order.size()); i++) exhibition.add(order.get((index + i) % order.size()).copy());
+            host.onOpenKeepsakeStudio(exhibition);
+        });
+        content.addView(atelier, new LinearLayout.LayoutParams(-1, -2));
 
         focusB.setOnClickListener(v -> enterFocus());
         tactileB.setOnClickListener(v -> {

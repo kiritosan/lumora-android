@@ -124,6 +124,9 @@ public final class WidgetExhibitTest extends InstrumentationTestCase {
             first.photosOnly = true;
             first.notesOnly = true;
             first.fullImage = true;
+            first.badgeShape = 4;
+            first.liquidA = 0xff3e8c99;
+            first.liquidB = 0xfff1ca85;
             first.save(context, 11);
             WidgetExhibit second = new WidgetExhibit();
             second.style = 1;
@@ -134,6 +137,9 @@ public final class WidgetExhibitTest extends InstrumentationTestCase {
             WidgetExhibit restored = WidgetExhibit.load(context, 11);
             assertEquals(2, restored.theme);
             assertTrue(restored.personalOnly && restored.photosOnly && restored.notesOnly && restored.fullImage);
+            assertEquals(4, restored.badgeShape);
+            assertEquals(0xff3e8c99, restored.liquidA);
+            assertEquals(0xfff1ca85, restored.liquidB);
             assertFalse(WidgetExhibit.load(context, 12).fullImage);
             // Launcher restore copies every new dimension to its new widget ID.
             restored.save(context, 13);
@@ -146,11 +152,16 @@ public final class WidgetExhibitTest extends InstrumentationTestCase {
             assertFalse(WidgetExhibit.load(context, 11).photosOnly);
             assertFalse(WidgetExhibit.load(context, 11).notesOnly);
             assertFalse(WidgetExhibit.load(context, 11).fullImage);
+            assertEquals(0, WidgetExhibit.load(context, 11).badgeShape);
+            assertEquals(KeepsakeRenderer.COLOR_A[0], WidgetExhibit.load(context, 11).liquidA);
             assertTrue(WidgetExhibit.load(context, 13).fullImage);
             assertEquals(1, WidgetExhibit.load(context, 12).style);
             assertFalse(WidgetExhibit.load(context, 12).daily);
             WidgetExhibit.prefs(context).edit().putInt("theme_12", 999).commit();
             assertEquals(2, WidgetExhibit.load(context, 12).theme);
+            WidgetExhibit.prefs(context).edit().putInt("style_12", 5).putInt("badge_12", 99).commit();
+            assertEquals(5, WidgetExhibit.load(context, 12).style);
+            assertEquals(KeepsakeRenderer.SHAPES.length - 1, WidgetExhibit.load(context, 12).badgeShape);
         } finally { WidgetExhibit.prefs(context).edit().clear().commit(); }
     }
 }

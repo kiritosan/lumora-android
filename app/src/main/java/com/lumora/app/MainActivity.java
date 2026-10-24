@@ -521,6 +521,12 @@ public final class MainActivity extends Activity
         applyTiltState();
     }
 
+    @Override public void onOpenKeepsakeStudio(List<Item> items) {
+        if (items != null && !items.isEmpty() && !app.isBusy()) {
+            startActivity(KeepsakeActivity.intent(this, items, KeepsakeView.SHELF));
+        }
+    }
+
     private void exportShare(Item item, int style, boolean note) {
         final File[] out = {null};
         ioBusy(() -> {

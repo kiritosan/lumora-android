@@ -10,7 +10,7 @@ import java.util.List;
 public final class WidgetExhibit {
     static final String PREFS = "lumora_widget_display";
     public static final String[] SOURCES = {"全部藏品", "只看心动", "蜜金藏品", "海盐藏品", "银雾藏品"};
-    public static final String[] STYLES = {"一件光景", "三联展陈", "一页手记"};
+    public static final String[] STYLES = {"一件光景", "三联展陈", "一页手记", "圆章展示架", "弹性吧唧", "琉光流麻"};
     public static final String[] THEMES = {"纸白 · 日光展厅", "夜馆 · 墨青微光", "暖砂 · 琥珀展签"};
     public int source;
     public int style;
@@ -21,6 +21,8 @@ public final class WidgetExhibit {
     public boolean notesOnly;
     public boolean fullImage;
     public String pinned;
+    public int badgeShape;
+    public int liquidA = KeepsakeRenderer.COLOR_A[0], liquidB = KeepsakeRenderer.COLOR_B[0];
 
     static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -30,7 +32,7 @@ public final class WidgetExhibit {
         SharedPreferences p = prefs(context);
         WidgetExhibit out = new WidgetExhibit();
         out.source = Math.max(0, Math.min(4, p.getInt("source_" + id, 0)));
-        out.style = Math.max(0, Math.min(2, p.getInt("style_" + id, 0)));
+        out.style = Math.max(0, Math.min(STYLES.length - 1, p.getInt("style_" + id, 0)));
         out.daily = p.getBoolean("daily_" + id, true);
         out.theme = Math.max(0, Math.min(THEMES.length - 1, p.getInt("theme_" + id, 0)));
         out.personalOnly = p.getBoolean("personal_" + id, false);
@@ -38,6 +40,9 @@ public final class WidgetExhibit {
         out.notesOnly = p.getBoolean("notes_" + id, false);
         out.fullImage = p.getBoolean("full_" + id, false);
         out.pinned = p.getString("pin_" + id, null);
+        out.badgeShape = Math.max(0, Math.min(KeepsakeRenderer.SHAPES.length - 1, p.getInt("badge_" + id, 0)));
+        out.liquidA = p.getInt("liquidA_" + id, KeepsakeRenderer.COLOR_A[0]) | 0xff000000;
+        out.liquidB = p.getInt("liquidB_" + id, KeepsakeRenderer.COLOR_B[0]) | 0xff000000;
         return out;
     }
 
@@ -47,13 +52,15 @@ public final class WidgetExhibit {
             .putInt("theme_" + id, theme).putBoolean("personal_" + id, personalOnly)
             .putBoolean("photos_" + id, photosOnly).putBoolean("notes_" + id, notesOnly)
             .putBoolean("full_" + id, fullImage)
+            .putInt("badge_" + id, badgeShape).putInt("liquidA_" + id, liquidA).putInt("liquidB_" + id, liquidB)
+            .remove("gesture_" + id)
             .remove("selection_" + id).remove("day_" + id).apply();
     }
 
     static void remove(Context context, int id) {
         SharedPreferences.Editor e = prefs(context).edit();
         for (String key : new String[]{"source_", "style_", "daily_", "pin_", "selection_", "day_",
-                "theme_", "personal_", "photos_", "notes_", "full_"}) e.remove(key + id);
+                "theme_", "personal_", "photos_", "notes_", "full_", "badge_", "liquidA_", "liquidB_", "gesture_"}) e.remove(key + id);
         e.apply();
     }
 

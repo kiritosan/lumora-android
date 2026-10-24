@@ -42,6 +42,9 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".KeepsakeActivity" android:exported="false"
+            android:label="@string/keepsake_name" />
+
         <!-- 非导出、按需授权的文件出口：相册拍照回写 / 分享 PNG。
              只允许精确的文件名段，拒绝任意路径。 -->
         <provider

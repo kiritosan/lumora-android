@@ -25,4 +25,9 @@
     <item name="view_palette" type="id" />
     <item name="view_notes" type="id" />
     <item name="widget_save" type="id" />
+    <item name="stage_keepsake" type="id" />
+    <item name="keepsake_canvas" type="id" />
+    <item name="keepsake_nudge" type="id" />
+    <item name="keepsake_sound" type="id" />
+    <item name="keepsake_color" type="id" />
 </resources>

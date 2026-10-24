@@ -22,6 +22,7 @@ public class LumoraWidget extends AppWidgetProvider {
     static final String EXTRA_ITEM_ID = "itemId";
     static final String ACTION_NEXT = "com.lumora.app.WIDGET_NEXT";
     static final String ACTION_PREVIOUS = "com.lumora.app.WIDGET_PREVIOUS";
+    static final String ACTION_PLAY = "com.lumora.app.WIDGET_PLAY";
     private static final String PREFS = WidgetExhibit.PREFS;
 
     public static final class Compact extends LumoraWidget { }
@@ -46,11 +47,11 @@ public class LumoraWidget extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (ACTION_NEXT.equals(intent.getAction()) || ACTION_PREVIOUS.equals(intent.getAction())) {
+        if (ACTION_NEXT.equals(intent.getAction()) || ACTION_PREVIOUS.equals(intent.getAction()) || ACTION_PLAY.equals(intent.getAction())) {
             int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
             android.appwidget.AppWidgetProviderInfo info = AppWidgetManager.getInstance(context).getAppWidgetInfo(id);
             if (info != null && info.provider.equals(new ComponentName(context, getClass()))) {
-                queueRender(context, new int[] {id}, goAsync(), ACTION_NEXT.equals(intent.getAction()) ? 1 : -1);
+                queueRender(context, new int[] {id}, goAsync(), ACTION_PLAY.equals(intent.getAction()) ? 2 : ACTION_NEXT.equals(intent.getAction()) ? 1 : -1);
             }
             return;
         }
@@ -118,7 +119,9 @@ public class LumoraWidget extends AppWidgetProvider {
             WidgetExhibit exhibit = WidgetExhibit.load(context, id);
             List<Item> candidates = exhibit.candidates(items);
             java.time.LocalDate day = java.time.LocalDate.now();
-            Item item = exhibit.choose(candidates, prefs.getString("selection_" + id, null), direction,
+            if (direction == 2) prefs.edit().putInt("gesture_" + id,
+                Math.floorMod(prefs.getInt("gesture_" + id, 0), 3) + 1).apply();
+            Item item = exhibit.choose(candidates, prefs.getString("selection_" + id, null), direction == 2 ? 0 : direction,
                 day, prefs.getString("day_" + id, null));
             prefs.edit().putString("selection_" + id, item == null ? null : item.id)
                 .putString("day_" + id, day.toString()).apply();
@@ -149,14 +152,18 @@ public class LumoraWidget extends AppWidgetProvider {
                 ? R.layout.widget_wide : R.layout.widget_collectible;
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
         WidgetAppearance.apply(views, exhibit.theme);
-        Bitmap photo = exhibit.style != 1 && item != null && item.isPhoto()
+        boolean interactive = exhibit.style >= 3;
+        Bitmap photo = exhibit.style != 1 && !interactive && item != null && item.isPhoto()
             ? AppState.get(context).repo().loadPhoto(item.photoName, 640) : null;
         int state = item != null && item.isPhoto() && photo == null
             ? ArtworkRenderer.PHOTO_FAILED : ArtworkRenderer.PHOTO_OK;
         Item display = item != null ? item
             : Item.newProcedural("", "", Item.MATERIAL_MIST, 2);
         Bitmap artwork;
-        if (exhibit.style == 1 && item != null) {
+        if (interactive && item != null) {
+            int gesture = Math.floorMod(WidgetExhibit.prefs(context).getInt("gesture_" + id, 0), 3);
+            artwork = WidgetKeepsakes.render(context, candidates, item, exhibit, gesture);
+        } else if (exhibit.style == 1 && item != null) {
             artwork = renderTriptych(context, candidates, item, exhibit);
         } else {
             artwork = Bitmap.createBitmap(480, 360, Bitmap.Config.ARGB_8888);
@@ -168,6 +175,8 @@ public class LumoraWidget extends AppWidgetProvider {
             : exhibit.style == 1 ? "三联展陈，从“" + item.title + "”开始，点按查看首件藏品"
             : "藏品“" + item.title + "”，点按赏光";
         views.setContentDescription(R.id.widget_art, description);
+        if (interactive && item != null) views.setContentDescription(R.id.widget_art,
+            WidgetExhibit.STYLES[exhibit.style] + "，藏品“" + item.title + "”，点击进入可拖动、旋转和配色的掌心工作室");
         boolean tiny = layout == R.layout.widget_compact && height > 0 && height < 160;
         views.setViewVisibility(R.id.widget_sub, tiny ? android.view.View.GONE : android.view.View.VISIBLE);
         views.setViewVisibility(R.id.widget_title, tiny && exhibit.style != 2 ? android.view.View.GONE : android.view.View.VISIBLE);
@@ -187,6 +196,9 @@ public class LumoraWidget extends AppWidgetProvider {
             .setData(Uri.parse("lumora://widget/" + id + "/"
                 + (item == null ? "home" : item.id)));
         if (item != null) open.putExtra(EXTRA_ITEM_ID, item.id);
+        if (interactive && item != null) open.setClass(context, KeepsakeActivity.class)
+            .putExtra(KeepsakeActivity.EXTRA_MODE, exhibit.style - 3)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
         PendingIntent openPi = PendingIntent.getActivity(context, id, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_root, openPi);
@@ -205,11 +217,19 @@ public class LumoraWidget extends AppWidgetProvider {
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
         boolean canBrowse = count > 1 && !exhibit.isPinned(item);
         // Keep the three controls readable in the wide layout's narrower text column.
-        boolean showPrevious = canBrowse && (layout == R.layout.widget_collectible && (width == 0 || width >= 184)
+        boolean showPrevious = !interactive && canBrowse && (layout == R.layout.widget_collectible && (width == 0 || width >= 184)
             || layout == R.layout.widget_wide && width >= 360);
         views.setViewVisibility(R.id.widget_previous, showPrevious
             ? android.view.View.VISIBLE : android.view.View.GONE);
         if (showPrevious) views.setTextViewText(R.id.widget_next, "下件 →");
+        views.setViewVisibility(R.id.widget_next, interactive ? android.view.View.GONE : android.view.View.VISIBLE);
+        views.setViewVisibility(R.id.widget_interact, interactive && item != null ? android.view.View.VISIBLE : android.view.View.GONE);
+        views.setTextViewText(R.id.widget_interact, exhibit.style == 3 ? "拨转 ↻" : exhibit.style == 4 ? "轻弹 ✦" : "摇一摇 ∿");
+        Intent play = new Intent(ACTION_PLAY).setComponent(info.provider)
+            .setData(Uri.parse("lumora://widget/" + id + "/play"))
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        views.setOnClickPendingIntent(R.id.widget_interact, PendingIntent.getBroadcast(context, id, play,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         views.setOnClickPendingIntent(R.id.widget_previous, canBrowse
             ? PendingIntent.getBroadcast(context, id, previous,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE) : openPi);
