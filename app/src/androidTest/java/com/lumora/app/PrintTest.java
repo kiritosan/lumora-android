@@ -32,6 +32,19 @@ public final class PrintTest extends AndroidTestCase {
         assertTrue(print.sameAs(ShareDesign.restore(design.save()).render(item, photo, 1080)));
     }
 
+    public void testCottonBorderDoesNotCoverOutermostPhotoPixels() {
+        Bitmap photo = Bitmap.createBitmap(992, 662, Bitmap.Config.ARGB_8888);
+        photo.eraseColor(Color.WHITE);
+        Item item = Item.newPhoto("边缘", "", Item.MATERIAL_GOLD, "landscape.jpg");
+        Bitmap print = ShareDesign.face(DisplayFrame.COTTON, 0, false, 0).render(item, photo, 1080);
+        assertEquals(Color.WHITE, print.getPixel(44, 375));
+        assertEquals(Color.WHITE, print.getPixel(1035, 375));
+        assertEquals(Color.WHITE, print.getPixel(540, 44));
+        assertEquals(Color.WHITE, print.getPixel(540, 705));
+        assertEquals(Color.WHITE, print.getPixel(44, 44));
+        assertEquals(Color.WHITE, print.getPixel(1035, 705));
+    }
+
     public void testCottonLightStaysOnPaperForWideSquareAndTallPhotos() {
         Item item = Item.newPhoto("耳语", "", Item.MATERIAL_MIST, "portrait.jpg");
         DisplayFrame display = new DisplayFrame();

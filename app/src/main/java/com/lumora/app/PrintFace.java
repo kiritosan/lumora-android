@@ -95,11 +95,12 @@ final class PrintFace {
             paint.setShader(null);
         }
         drawWindow(c, height, item, photo, state, moon);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2);
-        paint.setColor(moon ? 0xffffffff : 0x48453725);
-        if (moon) drawGold(c, height, x, y, lamp);
-        c.drawPath(arch, paint);
+        if (moon) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2);
+            drawGold(c, height, x, y, lamp);
+            c.drawPath(arch, paint);
+        }
         if (item != null) drawCaption(c, height, item, moon);
         c.restore();
     }
@@ -120,6 +121,13 @@ final class PrintFace {
                     (window.height() - photo.getHeight() * fit) / 2);
             }
             arch.addRect(window, Path.Direction.CW);
+            // Lay the keyline under the print so its inner half cannot tint the photo.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2);
+            paint.setColor(0x48453725);
+            c.drawRect(window, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xffffffff);
         }
         c.save();
         c.clipPath(arch);
