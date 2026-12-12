@@ -52,8 +52,7 @@ public final class MainActivity extends Activity
     private ShareComposer shareComposer;
     private TactileStudyDialog tactileDialog;
     private Item pendingShare;
-    private int pendingShareStyle;
-    private boolean pendingShareNote;
+    private ShareDesign pendingDesign;
     private final AppState.DataListener dataListener = this::onDataChanged;
     private boolean resumed = false;
 
@@ -499,9 +498,11 @@ public final class MainActivity extends Activity
     public void onShare(Item item) {
         if (app.isBusy() || (shareComposer != null && shareComposer.isShowing())) return;
         final Item snapshot = item.copy();
-        shareComposer = new ShareComposer(this, snapshot, app, (style, note, save) -> {
-            if (save) chooseShareDestination(snapshot, style, note);
-            else exportShare(snapshot, style, note);
+        ShareDesign face = currentTab == TAB_TABLE ? stage.shareDesign()
+            : ShareDesign.face(Settings.displayFrame(this), Settings.stageLamp(this), false, ShareCardRenderer.HEIGHT);
+        shareComposer = new ShareComposer(this, snapshot, app, face, (design, save) -> {
+            if (save) chooseShareDestination(snapshot, design);
+            else exportShare(snapshot, design);
         });
         shareComposer.setOnDismissListener(dialog -> { shareComposer = null; applyTiltState(); });
         shareComposer.show();
@@ -527,12 +528,12 @@ public final class MainActivity extends Activity
         }
     }
 
-    private void exportShare(Item item, int style, boolean note) {
+    private void exportShare(Item item, ShareDesign design) {
         final File[] out = {null};
         ioBusy(() -> {
             Bitmap photo = item.isPhoto()
                 ? app.repo().loadPhoto(item.photoName, 1600) : null;
-            out[0] = app.repo().writeSharePng(item, photo, style, note);
+            out[0] = app.repo().writeSharePng(item, photo, design);
         }, err -> {
             if (isFinishing() || isDestroyed()) return;
             if (err != null || out[0] == null) {
@@ -554,8 +555,9 @@ public final class MainActivity extends Activity
         });
     }
 
-    private void chooseShareDestination(Item item, int style, boolean note) {
-        pendingShare = item.copy(); pendingShareStyle = style; pendingShareNote = note;
+    private void chooseShareDestination(Item item, ShareDesign design) {
+        pendingShare = item.copy();
+        pendingDesign = design;
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")
             .putExtra(Intent.EXTRA_TITLE, "Lumora-" + item.serial() + ".png");
@@ -568,13 +570,12 @@ public final class MainActivity extends Activity
 
     private void saveShareImage(Uri destination) {
         final Item item = pendingShare;
-        final int style = pendingShareStyle;
-        final boolean note = pendingShareNote;
+        final ShareDesign design = pendingDesign;
         pendingShare = null;
         if (item == null || destination == null) return;
         ioBusy(() -> {
             Bitmap photo = item.isPhoto() ? app.repo().loadPhoto(item.photoName, 1600) : null;
-            File file = app.repo().writeSharePng(item, photo, style, note);
+            File file = app.repo().writeSharePng(item, photo, design);
             try (InputStream input = new FileInputStream(file);
                  OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
                 if (output == null) throw new java.io.IOException("无法打开保存位置");
@@ -1091,8 +1092,7 @@ public final class MainActivity extends Activity
         if (pendingShare != null) {
             try { out.putString("pendingShare", pendingShare.toJson().toString()); }
             catch (org.json.JSONException ignored) { }
-            out.putInt("pendingShareStyle", pendingShareStyle);
-            out.putBoolean("pendingShareNote", pendingShareNote);
+            out.putBundle("pendingDesign", pendingDesign.save());
         }
         out.putInt("tab", currentTab);
         out.putBoolean("detail", tableIsDetail);
@@ -1129,8 +1129,10 @@ public final class MainActivity extends Activity
         if (shareJson != null) {
             try {
                 pendingShare = Item.fromJson(new org.json.JSONObject(shareJson));
-                pendingShareStyle = in.getInt("pendingShareStyle", 0);
-                pendingShareNote = in.getBoolean("pendingShareNote", false);
+                Bundle design = in.getBundle("pendingDesign");
+                pendingDesign = design == null
+                    ? ShareDesign.poster(in.getInt("pendingShareStyle"), in.getBoolean("pendingShareNote"))
+                    : ShareDesign.restore(design);
             } catch (org.json.JSONException ignored) { pendingShare = null; }
         }
         tableIsDetail = in.getBoolean("detail", false);

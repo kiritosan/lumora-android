@@ -185,8 +185,7 @@ public final class KeepsakeActivity extends Activity {
             try {
                 for (Item item : snapshots) {
                     Bitmap photo = item.isPhoto() ? app.repo().loadPhoto(item.photoName, 480) : null;
-                    rendered.add(ArtworkRenderer.renderArtBitmap(320, 320, item, photo,
-                        item.isPhoto() && photo == null ? ArtworkRenderer.PHOTO_FAILED : ArtworkRenderer.PHOTO_OK));
+                    rendered.add(ArtworkRenderer.badgeBase(320, item, photo));
                 }
                 runOnUiThread(() -> {
                     if (isDestroyed() || request != generation) { for (Bitmap bitmap : rendered) bitmap.recycle(); return; }

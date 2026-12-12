@@ -13,12 +13,13 @@ import android.graphics.Typeface;
 
 /**
  * 器物装裱与光学灯光渲染器（仅展示层，不修改藏品数据）。
- * 支持五种器物形态（无边/画廊/拱窗/徽章/相纸）与四种展厅灯温（卤素暖光/天光昼白/月光冷蓝/烛火琥珀）。
+ * 支持七种器物形态与四种展厅灯温（卤素暖光/天光昼白/月光冷蓝/烛火琥珀）。
  * 复用几何对象避免在倾斜追光高频帧中产生分配抖动。
  */
 public final class DisplayFrame {
     public static final int EDGE = 0, MUSEUM = 1, ARCH = 2, MEDALLION = 3, POLAROID = 4;
-    public static final String[] NAMES = {"无边", "画廊", "拱窗", "徽章", "相纸"};
+    public static final int COTTON = 5, MOON = 6;
+    public static final String[] NAMES = {"无边", "画廊", "拱窗", "徽章", "相纸", "棉纸", "月印"};
 
     public static final int LAMP_HALOGEN = 0, LAMP_DAYLIGHT = 1, LAMP_MOON = 2, LAMP_CANDLE = 3;
     public static final String[] LAMP_NAMES = {"暖卤素", "美术馆昼光", "青月冷光", "烛火琥珀"};
@@ -29,6 +30,7 @@ public final class DisplayFrame {
     private final RectF outerRect = new RectF();
     private final RectF photoRect = new RectF();
     private final Path clip = new Path();
+    private PrintFace print;
     private int lamp = LAMP_HALOGEN;
 
     public void setLamp(int lamp) {
@@ -42,6 +44,11 @@ public final class DisplayFrame {
     public void draw(Canvas canvas, int w, int h, Item item, Bitmap photo, int state,
                      float tiltX, float tiltY, int frame, boolean original) {
         if (w <= 0 || h <= 0) return;
+        if (!original && PrintFace.supports(frame)) {
+            if (print == null) print = new PrintFace();
+            print.draw(canvas, w, h, item, photo, state, tiltX, tiltY, frame, lamp);
+            return;
+        }
         canvas.drawColor(Ui.CARD);
         int safeFrame = Math.max(0, Math.min(POLAROID, frame));
         float minDim = Math.min(w, h);

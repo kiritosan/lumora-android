@@ -19,10 +19,12 @@ import android.widget.TextView;
 
 /** A local, cancellable print studio. Previewing never writes files or alters the collection. */
 public final class ShareComposer extends Dialog {
-    public interface Host { void export(int style, boolean includeNote, boolean saveFile); }
+    public interface Host { void export(ShareDesign design, boolean saveFile); }
     private final Item item;
     private final AppState app;
     private final Host host;
+    private final ShareDesign face;
+    private Switch noteSwitch;
     private int style;
     private boolean includeNote;
     private volatile int generation;
@@ -30,10 +32,11 @@ public final class ShareComposer extends Dialog {
     private ImageView preview;
     private TextView status;
     private Button share, save;
-    private final TextView[] styles = new TextView[3];
+    private final TextView[] styles = new TextView[1 + ShareCardRenderer.NAMES.length];
 
-    public ShareComposer(Context context, Item item, AppState app, Host host) {
+    public ShareComposer(Context context, Item item, AppState app, ShareDesign face, Host host) {
         super(context);
+        this.face = face;
         this.item = item.copy(); this.app = app; this.host = host;
     }
 
@@ -49,7 +52,7 @@ public final class ShareComposer extends Dialog {
         heading.addView(Ui.serif(c, "把光寄出去", 25, Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
         Button close = Ui.button(c, "关闭", false);
         close.setOnClickListener(v -> dismiss()); heading.addView(close); root.addView(heading);
-        TextView subtitle = Ui.text(c, "选一张纸，留下一份属于你的展签。", 12, Ui.MUTED);
+        TextView subtitle = Ui.text(c, "原卡保留正面装裱，手记可在海报中勾选。", 12, Ui.MUTED);
         root.addView(subtitle); root.addView(Ui.spacer(c, 12));
         ScrollView scroll = new ScrollView(c);
         LinearLayout body = Ui.vbox(c);
@@ -64,22 +67,23 @@ public final class ShareComposer extends Dialog {
         LinearLayout choices = Ui.hbox(c);
         for (int i = 0; i < styles.length; i++) {
             final int selected = i;
-            styles[i] = Ui.chip(c, ShareCardRenderer.NAMES[i], i == style);
+            styles[i] = Ui.chip(c, i == 0 ? "原卡" : ShareCardRenderer.NAMES[i - 1], i == style);
+            styles[i].setPadding(Ui.dp(c, 3), Ui.dp(c, 6), Ui.dp(c, 3), Ui.dp(c, 6));
             styles[i].setOnClickListener(v -> { style = selected; renderPreview(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             if (i > 0) lp.leftMargin = Ui.dp(c, 8);
             choices.addView(styles[i], lp);
         }
         body.addView(choices); body.addView(Ui.spacer(c, 12));
-        Switch note = new Switch(c);
-        note.setText("附上手记摘录（最多六行）");
-        note.setTextSize(13); note.setTextColor(Ui.INK);
-        note.setMinHeight(Ui.dp(c, 48));
+        noteSwitch = new Switch(c);
+        noteSwitch.setText("附上手记摘录（最多六行）");
+        noteSwitch.setTextSize(13); noteSwitch.setTextColor(Ui.INK);
+        noteSwitch.setMinHeight(Ui.dp(c, 48));
         boolean hasNote = item.note != null && !item.note.trim().isEmpty();
-        note.setEnabled(hasNote);
-        note.setChecked(false); // Private notes are always opt-in, including subsequent openings.
-        note.setOnCheckedChangeListener((button, checked) -> { includeNote = checked; renderPreview(); });
-        body.addView(note);
+        noteSwitch.setEnabled(hasNote);
+        noteSwitch.setChecked(false); // Private notes are always opt-in, including subsequent openings.
+        noteSwitch.setOnCheckedChangeListener((button, checked) -> { includeNote = checked; renderPreview(); });
+        body.addView(noteSwitch);
         status = Ui.text(c, "正在准备预览…", 12, Ui.MUTED);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         body.addView(status);
@@ -109,12 +113,15 @@ public final class ShareComposer extends Dialog {
         renderPreview();
     }
 
+    private ShareDesign selection() {
+        return style == 0 ? face : ShareDesign.poster(style - 1, includeNote);
+    }
+
     private void finish(boolean saveFile) {
         if (!share.isEnabled()) return;
-        int selected = style;
-        boolean note = includeNote;
+        ShareDesign design = selection();
         dismiss();
-        host.export(selected, note, saveFile);
+        host.export(design, saveFile);
     }
 
     private void renderPreview() {
@@ -123,7 +130,9 @@ public final class ShareComposer extends Dialog {
         share.setEnabled(false); save.setEnabled(false);
         status.setText("正在准备预览…");
         final int request = ++generation, selected = style;
-        final boolean note = includeNote;
+        noteSwitch.setVisibility(selected == 0 ? View.GONE : View.VISIBLE);
+        final boolean note = selected != 0 && includeNote;
+        final ShareDesign design = selection();
         app.io().execute(() -> {
             if (closed || request != generation) return;
             Bitmap bitmap = null;
@@ -134,7 +143,7 @@ public final class ShareComposer extends Dialog {
                     throw new IllegalStateException("原照片不可用，请先恢复照片");
                 }
                 if (closed || request != generation) return;
-                bitmap = ShareCardRenderer.render(item, photo, selected, note, 540);
+                bitmap = design.render(item, photo, ShareCardRenderer.WIDTH);
             } catch (IllegalStateException e) {
                 failure = e.getMessage();
             } catch (RuntimeException | OutOfMemoryError e) {
@@ -148,11 +157,11 @@ public final class ShareComposer extends Dialog {
                     return;
                 }
                 preview.setImageBitmap(rendered);
-                preview.setContentDescription(ShareCardRenderer.NAMES[selected] + "版式，" + item.title
+                preview.setContentDescription(styles[selected].getText() + "版式，" + item.title
                     + (note ? "，包含手记摘录" : "，不包含手记"));
                 share.setEnabled(error == null); save.setEnabled(error == null);
-                status.setText(error != null ? error : "1080 × 1440 PNG · "
-                    + (note ? "包含手记摘录" : "仅分享画作与展签"));
+                status.setText(error != null ? error : rendered.getWidth() + " × " + rendered.getHeight() + " PNG · "
+                    + (note ? "包含手记摘录" : "不含手记"));
             });
         });
     }

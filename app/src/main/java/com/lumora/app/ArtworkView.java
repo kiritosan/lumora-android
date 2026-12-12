@@ -72,7 +72,7 @@ public class ArtworkView extends View implements SensorEventListener {
     }
 
     public void setPresentation(int frame, boolean originalPhoto) {
-        this.frame = Math.max(0, Math.min(DisplayFrame.POLAROID, frame));
+        this.frame = Math.max(0, Math.min(DisplayFrame.NAMES.length - 1, frame));
         this.originalPhoto = originalPhoto;
         wantX = wantY = tiltX = tiltY = 0;
         resetInspection();

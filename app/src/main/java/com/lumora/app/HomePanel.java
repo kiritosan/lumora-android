@@ -731,6 +731,7 @@ public final class HomePanel extends ScrollView {
      * 没有则登记视图 → 后台解码 → 仅当该视图仍绑定同名照片才回写。
      */
     private void bindThumb(ArtworkView view, Item it, int gen) {
+        view.setPresentation(DisplayFrame.EDGE, it.isPhoto());
         if (!it.isPhoto()) {
             view.setPhotoState(ArtworkRenderer.PHOTO_OK);
             view.setItem(it, null);

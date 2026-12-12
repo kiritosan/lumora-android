@@ -35,11 +35,11 @@ public final class Settings {
     }
 
     public static int displayFrame(Context c) {
-        return Math.max(0, Math.min(DisplayFrame.POLAROID, prefs(c).getInt("display_frame", DisplayFrame.MUSEUM)));
+        return Math.max(0, Math.min(DisplayFrame.NAMES.length - 1, prefs(c).getInt("display_frame", DisplayFrame.COTTON)));
     }
 
     public static void setDisplayFrame(Context c, int frame) {
-        prefs(c).edit().putInt("display_frame", Math.max(0, Math.min(DisplayFrame.POLAROID, frame))).apply();
+        prefs(c).edit().putInt("display_frame", Math.max(0, Math.min(DisplayFrame.NAMES.length - 1, frame))).apply();
     }
 
     public static int stageLamp(Context c) {

@@ -70,8 +70,7 @@ public final class EditPanel extends FrameLayout {
         preview = new ArtworkView(ctx);
         preview.setInteractive(false);
         int ph = (int) (Ui.contentWidth(ctx) * 0.62f);
-        preview.setBackground(Ui.glass(ctx, 24));
-        preview.setClipToOutline(true);
+        preview.setElevation(Ui.dp(ctx, 2));
         root.addView(preview, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ph));
         root.addView(Ui.spacer(ctx, 16));
@@ -199,6 +198,7 @@ public final class EditPanel extends FrameLayout {
                 int n = s == null ? 0 : s.length();
                 tv.setText(String.format(Locale.ROOT, "%d/%d", n, max));
                 tv.setTextColor(n > max ? Ui.COPPER : Ui.MUTED);
+                if (tv == titleCount && (original != null || draftItem != null)) updatePreview();
             }
             @Override public void afterTextChanged(Editable s) {}
         };
@@ -276,6 +276,7 @@ public final class EditPanel extends FrameLayout {
         if (isNew && draftItem != null) {
             draftItem.id = id;
             draftItem.created = created;
+            updatePreview();
         }
     }
 
@@ -300,14 +301,10 @@ public final class EditPanel extends FrameLayout {
     }
 
     private void updatePreview() {
-        Item probe;
-        if (isNew) {
-            probe = draftItem.copy();
-            probe.material = material;
-        } else {
-            probe = original.copy();
-            probe.material = material;
-        }
+        Item probe = currentDraft(titleEt.getText().toString().trim(), "");
+        if (probe == null) return;
+        preview.setPresentation(Settings.displayFrame(getContext()), false);
+        preview.setLamp(Settings.stageLamp(getContext()));
         preview.setItem(probe, stagedBitmap);
     }
 

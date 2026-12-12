@@ -19,8 +19,7 @@ final class WidgetKeepsakes {
             for (int i = 0; i < count; i++) {
                 Item item = candidates.get((start + i) % candidates.size());
                 Bitmap photo = item.isPhoto() ? AppState.get(context).repo().loadPhoto(item.photoName, 320) : null;
-                art.add(ArtworkRenderer.renderArtBitmap(240, 240, item, photo,
-                    item.isPhoto() && photo == null ? ArtworkRenderer.PHOTO_FAILED : ArtworkRenderer.PHOTO_OK));
+                art.add(ArtworkRenderer.badgeBase(240, item, photo));
             }
             Canvas canvas = new Canvas(output); canvas.drawColor(WidgetAppearance.paper(exhibit.theme));
             KeepsakeRenderer renderer = new KeepsakeRenderer();
