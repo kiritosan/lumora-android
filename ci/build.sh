@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Lumora 原生 Android CNB 构建脚本。
 # 环境：mobiledevops/android-sdk-image:34.0.1（自带 SDK 34 + JDK）。
-# 产物：android/artifacts/（APK + lint 报告 + SHA256SUMS.txt），不含任何密钥。
+# 产物：artifacts/（APK + lint 报告 + SHA256SUMS.txt），不含任何密钥。
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/.."
 
 echo "== 环境检查 =="
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -56,19 +56,19 @@ echo "GRADLE=$GRADLE"
 
 # 附件目录只放本次构建的产物：先清掉我们自己命名的旧输出，
 # 保证失败时不会把陈旧 APK 当新包上传。
-mkdir -p android/artifacts
-rm -f android/artifacts/lumora-debug.apk \
-      android/artifacts/lumora-release.apk \
-      android/artifacts/lint-results-debug.html \
-      android/artifacts/lint-results-release.html \
-      android/artifacts/signing-certificate.txt \
-      android/artifacts/SHA256SUMS.txt
+mkdir -p artifacts
+rm -f artifacts/lumora-debug.apk \
+      artifacts/lumora-release.apk \
+      artifacts/lint-results-debug.html \
+      artifacts/lint-results-release.html \
+      artifacts/signing-certificate.txt \
+      artifacts/SHA256SUMS.txt
 
 # 固定签名配置；缺少预览密钥时拒绝产出无法覆盖更新的随机签名包。
-source android/ci/prepare-signing.sh
+source ci/prepare-signing.sh
 
 echo "== Gradle: ${tasks[*]} =="
-"$GRADLE" -p android --no-daemon --console=plain "${tasks[@]}"
+"$GRADLE" --no-daemon --console=plain "${tasks[@]}"
 
 if [ ! -f "$apk_src" ]; then
   echo "构建未产出 APK：$apk_src" >&2
@@ -76,7 +76,7 @@ if [ ! -f "$apk_src" ]; then
 fi
 cp "$apk_src" "$apk_dst"
 if [ -f "$lint_src" ]; then
-  cp "$lint_src" "android/artifacts/lint-results-${variant}.html"
+  cp "$lint_src" "artifacts/lint-results-${variant}.html"
 fi
 if [ ! -f "$apk_dst" ]; then
   echo "附件 APK 缺失：$apk_dst（不上传陈旧产物）" >&2
@@ -84,11 +84,11 @@ if [ ! -f "$apk_dst" ]; then
 fi
 
 echo "== 校验 APK 签名 =="
-"$APKSIGNER" verify --verbose --print-certs "$apk_dst" > android/artifacts/signing-certificate.txt
-sed 's/\(.\{160\}\).*/\1/' android/artifacts/signing-certificate.txt
+"$APKSIGNER" verify --verbose --print-certs "$apk_dst" > artifacts/signing-certificate.txt
+sed 's/\(.\{160\}\).*/\1/' artifacts/signing-certificate.txt
 
 echo "== 生成校验和 =="
-( cd android/artifacts && sha256sum "$(basename "$apk_dst")" > SHA256SUMS.txt )
+( cd artifacts && sha256sum "$(basename "$apk_dst")" > SHA256SUMS.txt )
 
 echo "== 完成 =="
-ls -la android/artifacts/
+ls -la artifacts/

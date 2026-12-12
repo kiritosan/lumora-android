@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+
+# Android 工程
+local.properties
+.gradle/
+**/build/
+keystore/
+artifacts/
+*.apk
+*.aab
+*.keystore
+*.p12
+*.jks
+.idea/
+*.iml
+.DS_Store

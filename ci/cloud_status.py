@@ -9,7 +9,7 @@ import sys
 import urllib.error
 import urllib.request
 
-REPO = "https://cnb.cool/sizuku-2025/lumora"
+REPO = "https://cnb.cool/sizuku-2025/lumora-android"
 
 
 class PageData(HTMLParser):

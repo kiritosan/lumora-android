@@ -4,6 +4,17 @@
 与网页版同根的产品，但代码、数据、资源完全独立：无 WebView、无 TWA、
 无第三方运行时依赖、无网络权限、无统计。
 
+## 独立工程
+
+从 kiritosan/lumora 的 Android 子目录提取，保留应用 ID 与数据格式。以本目录为 Android Studio 工程根目录。
+使用 JDK 17、Android SDK 34、Build Tools 34.0.0，配置 ANDROID_HOME 后运行：
+
+```sh
+./gradlew assembleDebug lintDebug assembleDebugAndroidTest
+```
+
+本地调试包使用本机签名。迁移到新的 CNB 项目时需配置对应仓库授权与原预览签名，以下旧版记录中的云构建状态指拆分前的仓库。
+
 ## 2.3 · 徽章展架与琉光流麻
 
 从光桌进入「徽章与流麻 · 掌心工作室」，或在小部件「布展」里选新增的圆章展示架、
@@ -32,7 +43,7 @@
 构建仍走 CNB `master` push → `assembleDebug + lintDebug + assembleDebugAndroidTest`，附件含
 `lumora-debug.apk`、`lint-results-debug.html`、`signing-certificate.txt` 和 `SHA256SUMS.txt`。
 
-本地无需 SDK 的物理回归：`python android/ci/check_keepsake_physics.py`。
+本地无需 SDK 的物理回归：`python ci/check_keepsake_physics.py`。
 它实际编译运行 `CoinMotion` / `LiquidMotion`，检查各 10000 帧的边界、回弹、稳定性，
 以及静置后无重复碰撞和异常时间输入保护。
 `KeepsakeTest` 覆盖七种轮廓的正背面与流麻渲染、配色变化、源位图不变和短音 PCM 格式；
@@ -63,7 +74,7 @@
 
 ### 2.2 验证入口
 
-继续使用根 `.cnb.yml` → `android/ci/build.sh`，不新建云构建入口：
+继续使用根 `.cnb.yml` → `ci/build.sh`，不新建云构建入口：
 
 | CNB 模式 | 必须通过的任务 | 应核对的附件 |
 | --- | --- | --- |
@@ -85,7 +96,7 @@ CNB 的测试任务只编译这些用例，实际运行仍需隔离模拟器的 
 确认非手记样式不显示正文，配置和浏览前后的收藏导出数据一致。
 小部件更新受系统节电与启动器调度影响，继续不保证零点准时切换。
 
-本次改动文件（均位于 `android/`）：
+本次改动文件：
 
 | 文件 | 用途 |
 | --- | --- |
@@ -151,8 +162,8 @@ CNB 编译这些 instrumentation 用例，设备运行仍需隔离模拟器。
 命令行只读查看当前提交的云构建（公开页面，不需要浏览器或令牌）：
 
 ```sh
-python3 android/ci/cloud_status.py
-# 或 python3 android/ci/cloud_status.py --sha <完整提交 SHA>
+python3 ci/cloud_status.py
+# 或 python3 ci/cloud_status.py --sha <完整提交 SHA>
 ```
 
 返回码：0 已成功；1 已失败/取消；2 构建中或尚未出现；3 无法读取状态。
@@ -183,9 +194,9 @@ Android 资源与网页版完全独立，不涉及网页 Service Worker 更新�
 
 1. 把本仓库导入 CNB（或推送到已关联 CNB 的仓库）。
 2. push 到 `main` 或 `master` 即触发根目录 `.cnb.yml` 流水线：
-   - `android/ci/build.sh`：编译 `assembleDebug`/`assembleRelease` +
+   - `ci/build.sh`：编译 `assembleDebug`/`assembleRelease` +
      `lint` + 测试编译 `assembleDebugAndroidTest`；
-   - 附件阶段把 `android/artifacts/*`（APK、lint 报告、SHA256SUMS）挂到流水线记录。
+   - 附件阶段把 `artifacts/*`（APK、lint 报告、SHA256SUMS）挂到流水线记录。
 3. 在 CNB 流水线页面的「附件」里下载 APK 安装即可。
    - 只配置 `LUMORA_DEBUG_KEYSTORE_B64` 时产出固定预览签名的 `lumora-debug.apk`。
    - 四个正式签名变量齐备时产出 `lumora-release.apk`；正式签名配置优先。
@@ -200,7 +211,7 @@ Android 覆盖安装需要保持包名、签名证书一致，且 `versionCode` 
 1. 若能找回**正在使用的旧云构建**的 `debug.keystore`，优先导入原密钥：
 
    ```powershell
-   ./android/ci/prepare-debug-signing.ps1 -SourceKeystore '旧构建的 debug.keystore 路径'
+   ./ci/prepare-debug-signing.ps1 -SourceKeystore '旧构建的 debug.keystore 路径'
    ```
 
    这会保留原证书与私钥，仅转换成 PKCS12 格式；默认采用 Android debug 的
@@ -209,10 +220,10 @@ Android 覆盖安装需要保持包名、签名证书一致，且 `versionCode` 
 2. 没有旧密钥时，为拾光生成一次独立的预览密钥：
 
    ```powershell
-   ./android/ci/prepare-debug-signing.ps1
+   ./ci/prepare-debug-signing.ps1
    ```
 
-   只需要 JDK，无需 SDK。密钥保存在被 Git 忽略的 `android/keystore/lumora-preview.p12`，
+   只需要 JDK，无需 SDK。密钥保存在被 Git 忽略的 `keystore/lumora-preview.p12`，
    配套的 `lumora-debug-secrets.yml` 包含 CNB 机密配置，重复执行会复用同一密钥，拒绝覆盖已有密钥。
    **新密钥无法覆盖旧签名的安装**；没有旧私钥时先从旧应用导出收藏备份，
    再完成一次新签名版本的安装与备份恢复，之后持续使用同一签名即可覆盖更新。
@@ -220,7 +231,7 @@ Android 覆盖安装需要保持包名、签名证书一致，且 `versionCode` 
 3. 新建一个 CNB 机密仓库，将生成的 `lumora-debug-secrets.yml` 上传到该私密仓库，
    把根 `.cnb.yml` 的 `imports` 指向该文件的 blob 地址。
    当前已接入 `sizuku-2025/lumora-secrets` 的 `main/lumora-debug-secrets.yml`。
-   参考 `android/ci/lumora-debug-secrets.example.yml`；仓库路径按实际调整，默认仅允许 main/master push 引用。
+   参考 `ci/lumora-debug-secrets.example.yml`；仓库路径按实际调整，默认仅允许 main/master push 引用。
    **不要上传到公开 Lumora 仓库、流水线附件或日志。** 标准 debug 密码是公开约定，
    安全性依赖密钥文件保持私密。请同时保留离线备份。
 
@@ -235,8 +246,8 @@ CNB 无法读取私密密钥或变量缺失时会主动失败；本地默认 deb
 不需要 SDK 的签名回归检查：
 
 ```powershell
-python android/ci/check-cnb-shape.py
-python -m unittest discover -s android/ci -p test_signing.py -v
+python ci/check-cnb-shape.py
+python -m unittest discover -s ci -p test_signing.py -v
 ```
 
 测试使用临时目录中的测试密钥，覆盖固定密钥复用、旧密钥导入后证书一致、
@@ -244,7 +255,7 @@ python -m unittest discover -s android/ci -p test_signing.py -v
 
 ### 发布签名（可选，长期发布前必须配好）
 
-- 在 CNB 建机密仓库，按 `android/ci/lumora-secrets.example.yml` 填四个
+- 在 CNB 建机密仓库，按 `ci/lumora-secrets.example.yml` 填四个
   `LUMORA_*` 变量（PKCS12 密钥库 base64 + 密码 + 别名）。
 - 把根 `.cnb.yml` 里 `.android` 锚点内（volumes 之后）的 `imports:` 改为该正式签名机密文件地址。
 - 四变量齐备 → 流水线自动切 release；缺一即显式失败，绝不静默降级。
@@ -254,11 +265,11 @@ python -m unittest discover -s android/ci -p test_signing.py -v
 ## 本机构建（可选兜底）
 
 需要 JDK 17+、Android SDK（platforms/android-34 + build-tools/34.0.0）。
-`android/local.properties`（不入库）写 `sdk.dir=...`，然后：
+`local.properties`（不入库）写 `sdk.dir=...`，然后：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File android\build.ps1
-# 产物：android\app\build\outputs\apk\debug\app-debug.apk
+powershell -ExecutionPolicy Bypass -File build.ps1
+# 产物：app\build\outputs\apk\debug\app-debug.apk
 ```
 
 `build.ps1` 自动修正误配到 `bin` 的 JAVA_HOME、找 `~/.jdks` 的 JDK17

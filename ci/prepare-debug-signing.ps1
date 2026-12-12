@@ -1,13 +1,13 @@
-# 仅需 JDK，无需 Android SDK。产物在被 Git 忽略的 android/keystore/，不会输出密钥正文。
-# 首次使用：./android/ci/prepare-debug-signing.ps1
+# 仅需 JDK，无需 Android SDK。产物在被 Git 忽略的 keystore/，不会输出密钥正文。
+# 首次使用：./ci/prepare-debug-signing.ps1
 # 找回旧云构建的 debug.keystore 后：加 -SourceKeystore <原密钥库路径>（默认 Android debug 密码）
 param(
-    [string]$CnbSlug = 'sizuku-2025/lumora',
+    [string]$CnbSlug = 'sizuku-2025/lumora-android',
     [string]$SourceKeystore
 )
 $ErrorActionPreference = 'Stop'
 if ($CnbSlug -notmatch '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$') {
-    throw 'CnbSlug 必须为 CNB 仓库路径，例如 sizuku-2025/lumora。'
+    throw 'CnbSlug 必须为 CNB 仓库路径，例如 sizuku-2025/lumora-android。'
 }
 
 $keytool = $null

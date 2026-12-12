@@ -1,6 +1,6 @@
 """Offline signing regressions. Uses temporary directories, never a device or user key.
 
-python -m unittest discover -s android/ci -p test_signing.py -v
+python -m unittest discover -s ci -p test_signing.py -v
 On Windows, Git Bash and PowerShell are used when available.
 """
 import base64
@@ -37,8 +37,8 @@ class SigningModeTest(unittest.TestCase):
                 script += 'exit 37\n'
             result = subprocess.run([BASH, '-c', script], cwd=folder, env=env,
                                     capture_output=True, text=True, encoding='utf-8', timeout=30)
-            self.assertFalse(Path(folder, 'android/keystore/cnb-debug.p12').exists())
-            self.assertFalse(Path(folder, 'android/keystore/cnb-release.p12').exists())
+            self.assertFalse(Path(folder, 'keystore/cnb-debug.p12').exists())
+            self.assertFalse(Path(folder, 'keystore/cnb-release.p12').exists())
             return result
 
     def test_no_key_fails_instead_of_generating_ephemeral_apk(self):
@@ -83,7 +83,7 @@ class SigningModeTest(unittest.TestCase):
 @unittest.skipUnless(PWSH, 'PowerShell is required')
 class PrepareDebugKeyTest(unittest.TestCase):
     def prepare(self, root, *args):
-        script = root / 'android/ci/prepare-debug-signing.ps1'
+        script = root / 'ci/prepare-debug-signing.ps1'
         script.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(CI / script.name, script)
         return subprocess.run([PWSH, '-NoProfile', '-File', str(script), *args],
@@ -95,12 +95,12 @@ class PrepareDebugKeyTest(unittest.TestCase):
             first = root / 'first'
             result = self.prepare(first)
             self.assertEqual(0, result.returncode, result.stderr)
-            key = first / 'android/keystore/lumora-preview.p12'
+            key = first / 'keystore/lumora-preview.p12'
             digest = hashlib.sha256(key.read_bytes()).digest()
             result = self.prepare(first)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual(digest, hashlib.sha256(key.read_bytes()).digest())
-            yaml = (first / 'android/keystore/lumora-debug-secrets.yml').read_text(encoding='utf-8')
+            yaml = (first / 'keystore/lumora-debug-secrets.yml').read_text(encoding='utf-8')
             self.assertIn(base64.b64encode(key.read_bytes()).decode(), yaml)
             self.assertNotIn(base64.b64encode(key.read_bytes()).decode(), result.stdout)
             # Re-importing an existing preview key must preserve its certificate, not generate another key.

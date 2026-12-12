@@ -1,13 +1,12 @@
 # Lumora 本机构建兜底脚本（可选）。
-# 主路径是 CNB 云端构建（见 android/README.md）；本脚本仅在已装好
+# 主路径是 CNB 云端构建（见 README.md）；本脚本仅在已装好
 # Android SDK 34 + build-tools 34.0.0 的机器上可用，默认走 --offline。
-# 用法：powershell -ExecutionPolicy Bypass -File android\build.ps1 [-Task assembleDebug]
+# 用法：powershell -ExecutionPolicy Bypass -File build.ps1 [-Task assembleDebug]
 param(
     [string]$Task = "assembleDebug"
 )
 $ErrorActionPreference = 'Stop'
 $androidDir = $PSScriptRoot
-$repoRoot = Split-Path -Parent $androidDir
 
 # --- JDK 17：先修正常见的 JAVA_HOME 误配（指向 ...\bin） ---
 $jh = $env:JAVA_HOME
@@ -46,7 +45,7 @@ if (Test-Path $lp) {
 if (-not $sdkDir -and $env:ANDROID_HOME) { $sdkDir = $env:ANDROID_HOME }
 if (-not $sdkDir -and $env:ANDROID_SDK_ROOT) { $sdkDir = $env:ANDROID_SDK_ROOT }
 if (-not $sdkDir -or -not (Test-Path (Join-Path $sdkDir 'platforms\android-34\android.jar'))) {
-    throw "未找到含 android-34 平台的 SDK。本机不需要构建时可直接用 CNB（见 README）；`n需要本机构建请安装 SDK 并在 android\local.properties 写 sdk.dir=<路径>。"
+    throw "未找到含 android-34 平台的 SDK。本机不需要构建时可直接用 CNB（见 README）；`n需要本机构建请安装 SDK 并在 local.properties 写 sdk.dir=<路径>。"
 }
 if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = $sdkDir }
 Write-Host "SDK=$sdkDir"

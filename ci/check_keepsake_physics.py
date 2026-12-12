@@ -5,8 +5,8 @@ import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / 'android/app/src/main/java/com/lumora/app'
+ROOT = Path(__file__).resolve().parents[1]
+JAVA = ROOT / 'app/src/main/java/com/lumora/app'
 HARNESS = '''package com.lumora.app;
 public final class PhysicsCheck {
     static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
