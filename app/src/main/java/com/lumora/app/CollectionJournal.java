@@ -30,7 +30,7 @@ public final class CollectionJournal extends LinearLayout {
         super(context);
         this.open = open;
         setOrientation(VERTICAL);
-        addView(Ui.eyebrow(context, "JOURNAL · 收藏的日子"));
+        addView(Ui.eyebrow(context, "收藏日历"));
         addView(Ui.spacer(context, 12));
         LinearLayout calendar = surface(context);
         LinearLayout header = Ui.hbox(context);
@@ -63,7 +63,7 @@ public final class CollectionJournal extends LinearLayout {
         calendar.addView(monthSummary);
         addView(calendar);
         addView(Ui.spacer(context, 24));
-        addView(Ui.eyebrow(context, "PALETTE · 你的收藏光谱"));
+        addView(Ui.eyebrow(context, "材质分布"));
         addView(Ui.spacer(context, 12));
         portrait = surface(context);
         portraitSummary = Ui.serif(context, "", 18, Ui.INK);
@@ -122,8 +122,9 @@ public final class CollectionJournal extends LinearLayout {
             int day = i - offset + 1;
             TextView cell = Ui.text(c, "", 13, Ui.MUTED);
             cell.setGravity(Gravity.CENTER);
+            cell.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             LayoutParams lp = new LayoutParams(0, Ui.dp(c, 48), 1);
-            lp.setMargins(Ui.dp(c, 1), Ui.dp(c, 2), Ui.dp(c, 1), Ui.dp(c, 2));
+            lp.setMargins(Ui.dp(c, 3), Ui.dp(c, 4), Ui.dp(c, 3), Ui.dp(c, 4));
             row.addView(cell, lp);
             if (day < 1 || day > counts.length) {
                 cell.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -131,7 +132,7 @@ public final class CollectionJournal extends LinearLayout {
             }
             LocalDate date = month.atDay(day);
             int count = counts[day - 1];
-            cell.setText(day + (count > 0 ? "\n•" : ""));
+            cell.setText(String.valueOf(day));
             cell.setTextColor(count > 0 ? Ui.PAPER : Ui.MUTED);
             cell.setContentDescription(date + "，" + (count > 0 ? count + " 件收藏，点按查看" : "没有收藏"));
             if (count > 0) {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:orientation="horizontal"
+    android:layoutDirection="ltr"
+    android:gravity="center">
+    <ImageView
+        android:id="@+id/widget_configure"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:visibility="visible"
+        android:background="@drawable/widget_action"
+        android:scaleType="center"
+        android:src="@drawable/ic_configure"
+        android:contentDescription="@string/widget_configure_desc" />
+    <ImageView
+        android:id="@+id/widget_previous"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
+        android:visibility="gone"
+        android:background="@drawable/widget_action"
+        android:scaleType="center"
+        android:src="@drawable/ic_previous"
+        android:contentDescription="@string/widget_previous_desc" />
+    <ImageView
+        android:id="@+id/widget_interact"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
+        android:visibility="gone"
+        android:background="@drawable/widget_action"
+        android:scaleType="center"
+        android:src="@drawable/ic_interact"
+        android:contentDescription="@string/widget_interact_desc" />
+    <ImageView
+        android:id="@+id/widget_next"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
+        android:visibility="visible"
+        android:background="@drawable/widget_action"
+        android:scaleType="center"
+        android:src="@drawable/ic_next"
+        android:contentDescription="@string/widget_next_desc" />
+</LinearLayout>

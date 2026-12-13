@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -41,6 +40,8 @@ public final class StagePanel extends FrameLayout {
         void onRequestAdd();
 
         void onSelectionChanged(String itemId);
+
+        default void onFocusChanged(boolean focused) { }
 
         default void onOpenTactileStudy(List<Item> items) { }
 
@@ -97,6 +98,11 @@ public final class StagePanel extends FrameLayout {
     private Button prevB, nextB, flipB, editB, shareB, emptyAddB;
     private TextView favB, lampB, loupeB;
     private LinearLayout content;
+    private int viewportHeight;
+    private LinearLayout viewing;
+    private final LinearLayout[] tools = new LinearLayout[3];
+    private final TextView[] categories = new TextView[3];
+    private int selectedTool;
     private LinearLayout emptyBox;
     private ScrollView mainScroll;
     private LinearLayout focusBox;
@@ -121,32 +127,42 @@ public final class StagePanel extends FrameLayout {
         build(ctx);
     }
 
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        viewportHeight = MeasureSpec.getSize(heightSpec);
+        super.onMeasure(widthSpec, heightSpec);
+    }
+
     private void build(Context ctx) {
         ScrollView scroll = new ScrollView(ctx);
         mainScroll = scroll;
         scroll.setFillViewport(true);
-        content = Ui.vbox(ctx);
-        content.setPadding(Ui.dp(ctx, 22), Ui.dp(ctx, 18), Ui.dp(ctx, 22), Ui.dp(ctx, 28));
-        scroll.addView(content);
+        LinearLayout page = Ui.vbox(ctx);
+        scroll.addView(page);
         addView(scroll);
+        viewing = Ui.vbox(ctx);
+        page.addView(viewing);
+        LinearLayout sky = Ui.vbox(ctx);
+        sky.setPadding(Ui.dp(ctx, 22), Ui.dp(ctx, 14), Ui.dp(ctx, 22), Ui.dp(ctx, 14));
+        sky.setBackground(new AstralBackdrop());
+        viewing.addView(sky);
+        content = Ui.vbox(ctx);
+        content.setPadding(Ui.dp(ctx, 16), Ui.dp(ctx, 12), Ui.dp(ctx, 16), Ui.dp(ctx, 24));
+        viewing.addView(content);
 
         LinearLayout headerRow = Ui.hbox(ctx);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        headerRow.addView(Ui.eyebrow(ctx, "LIGHT TABLE · 光桌"),
+        headerRow.addView(Ui.serifBold(ctx, "光桌", 20, Ui.PAPER),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        positionTv = Ui.text(ctx, "", 11f, Ui.COPPER);
+        positionTv = Ui.text(ctx, "", 12f, Ui.CHAMPAGNE);
         headerRow.addView(positionTv);
-        content.addView(headerRow);
-        content.addView(Ui.spacer(ctx, 8));
+        sky.addView(headerRow);
+        sky.addView(Ui.spacer(ctx, 12));
+        hintTv = Ui.text(ctx, "", 12, 0xffd3dce6);
+        hintTv.setGravity(Gravity.CENTER);
 
-        hintTv = Ui.text(ctx, "单指抚摸追光 · 双击微距细赏 · 左右轻扫切换", 12f, Ui.MUTED);
-        content.addView(hintTv);
-        content.addView(Ui.spacer(ctx, 12));
-
-        // 装裱形态 + 完整原图 + 展厅灯温 + 寻光放大镜 一体化横向工具栏
-        HorizontalScrollView presentationScroll = new HorizontalScrollView(ctx);
-        presentationScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout presentation = Ui.hbox(ctx);
+        for (int i = 0; i < tools.length; i++) tools[i] = Ui.vbox(ctx);
+        LinearLayout frames = Ui.actions(ctx);
+        tools[1].addView(frames);
         originalB = Ui.chip(ctx, "完整原图", false);
         originalB.setId(R.id.stage_original);
         originalB.setOnClickListener(v -> {
@@ -167,13 +183,15 @@ public final class StagePanel extends FrameLayout {
                 Ui.haptic(ctx, v);
                 applyPresentation();
             });
-            if (i == DisplayFrame.EDGE) {
-                presentation.addView(originalB);
-                presentation.addView(hgap(ctx));
+            if (i == DisplayFrame.MUSEUM) {
+                frames.addView(originalB, Ui.equal());
+                tools[1].addView(Ui.spacer(ctx, 10));
+                frames = Ui.actions(ctx);
+                tools[1].addView(frames);
             }
-            presentation.addView(frameChips[i]);
-            presentation.addView(hgap(ctx));
+            frames.addView(frameChips[i], Ui.equal());
         }
+        LinearLayout lighting = Ui.actions(ctx);
 
         lampB = Ui.chip(ctx, "灯光 · " + DisplayFrame.LAMP_NAMES[lamp], false);
         lampB.setId(R.id.stage_lamp);
@@ -183,8 +201,7 @@ public final class StagePanel extends FrameLayout {
             Ui.haptic(ctx, v);
             applyPresentation();
         });
-        presentation.addView(lampB);
-        presentation.addView(hgap(ctx));
+        lighting.addView(lampB, Ui.equal());
 
         loupeB = Ui.chip(ctx, "寻光镜", false);
         loupeB.setId(R.id.stage_loupe);
@@ -194,26 +211,23 @@ public final class StagePanel extends FrameLayout {
             Ui.haptic(ctx, v);
             applyPresentation();
         });
-        presentation.addView(loupeB);
+        lighting.addView(loupeB, Ui.equal());
+        tools[1].addView(Ui.spacer(ctx, 10));
+        tools[1].addView(lighting);
 
-        presentationScroll.addView(presentation);
-        content.addView(presentationScroll);
-        content.addView(Ui.spacer(ctx, 14));
-
-        // 卡面：正面画作 / 背面月印与手记
+        // Keep the aspect ratio of the exported print even when a tall photo hits the height cap.
         cardFace = new FrameLayout(ctx) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                if (PrintFace.supports(frame) && !showingOriginal()) {
-                    int width = MeasureSpec.getSize(widthSpec);
-                    int height = Math.round(width * (PrintFace.height(frame, currentPhoto) / (float) ShareCardRenderer.WIDTH));
-                    heightSpec = MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY);
-                }
-                super.onMeasure(widthSpec, heightSpec);
+                float ratio = PrintFace.supports(frame) && !showingOriginal()
+                    ? PrintFace.height(frame, currentPhoto) / (float) ShareCardRenderer.WIDTH : 1.25f;
+                int cap = Math.max(Ui.dp(ctx, 228), Math.round(viewportHeight * .52f));
+                int width = Math.min(MeasureSpec.getSize(widthSpec), Math.round(cap / ratio));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(Math.round(width * ratio), MeasureSpec.EXACTLY));
             }
         };
-        int artH = (int) (Ui.contentWidth(ctx) * 1.15f);
-        LinearLayout.LayoutParams cardLp =
-            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, artH);
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-2, -2);
+        cardLp.gravity = Gravity.CENTER_HORIZONTAL;
         cardFace.setLayoutParams(cardLp);
 
         art = new ArtworkView(ctx);
@@ -280,8 +294,10 @@ public final class StagePanel extends FrameLayout {
         cardFace.addView(bScroll, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         this.backScroll = bScroll;
-        content.addView(cardFace);
-        content.addView(Ui.spacer(ctx, 16));
+        sky.addView(cardFace);
+        sky.addView(Ui.spacer(ctx, 14));
+        sky.addView(hintTv);
+        hintTv.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
 
         // 典藏铭牌区
         plaque = Ui.vbox(ctx);
@@ -296,50 +312,69 @@ public final class StagePanel extends FrameLayout {
         plaque.addView(Ui.spacer(ctx, 4));
         dateTv = Ui.text(ctx, "", 12f, Ui.MUTED);
         plaque.addView(dateTv);
-        content.addView(plaque);
-        content.addView(Ui.spacer(ctx, 14));
+        LinearLayout.LayoutParams plaqueParams = new LinearLayout.LayoutParams(-1, -2);
+        plaqueParams.bottomMargin = Ui.dp(ctx, 12);
+        content.addView(plaque, plaqueParams);
 
         LinearLayout row1 = Ui.hbox(ctx);
-        prevB = Ui.button(ctx, "‹ 上一件", false);
-        flipB = Ui.button(ctx, "翻面", false);
+        prevB = Ui.darkButton(ctx, "‹ 上件", false);
+        flipB = Ui.darkButton(ctx, "翻面", true);
         flipB.setId(R.id.stage_flip);
-        nextB = Ui.button(ctx, "下一件 ›", false);
+        nextB = Ui.darkButton(ctx, "下件 ›", false);
         row1.addView(prevB, weightLp());
         row1.addView(hgap(ctx));
         row1.addView(flipB, weightLp());
         row1.addView(hgap(ctx));
         row1.addView(nextB, weightLp());
-        content.addView(row1);
-        content.addView(Ui.spacer(ctx, 10));
+        sky.addView(Ui.spacer(ctx, 12));
+        sky.addView(row1);
+
+        LinearLayout toolTabs = Ui.actions(ctx);
+        String[] names = {"藏品", "装裱", "把玩"};
+        for (int i = 0; i < names.length; i++) {
+            int index = i;
+            categories[i] = Ui.chip(ctx, names[i], i == 0);
+            categories[i].setOnClickListener(v -> {
+                Ui.haptic(ctx, v);
+                selectTool(index);
+                Ui.reveal(tools[index]);
+                mainScroll.post(() -> mainScroll.smoothScrollTo(0,
+                    Math.max(0, viewing.getBottom() - mainScroll.getHeight())));
+            });
+            toolTabs.addView(categories[i], Ui.equal());
+        }
+        content.addView(toolTabs);
+        content.addView(Ui.spacer(ctx, 12));
+        for (LinearLayout tool : tools) content.addView(tool);
+        selectTool(0);
 
         LinearLayout row2 = Ui.hbox(ctx);
-        favB = Ui.chip(ctx, "♡ 心动", false);
+        favB = Ui.chip(ctx, "心动", false);
         favB.setMinHeight(Ui.dp(ctx, 48));
-        editB = Ui.button(ctx, "编辑展签", false);
-        shareB = Ui.button(ctx, "分享卡片", true);
+        editB = Ui.button(ctx, "编辑", false);
+        shareB = Ui.button(ctx, "分享", true);
         row2.addView(favB, weightLp());
         row2.addView(hgap(ctx));
         row2.addView(editB, weightLp());
         row2.addView(hgap(ctx));
         row2.addView(shareB, weightLp());
-        content.addView(row2);
-        content.addView(Ui.spacer(ctx, 12));
+        tools[0].addView(row2);
 
         // 沉浸赏玩三联：静观展室 / 掌心物理沙盘 / 随机重逢
         LinearLayout experience = Ui.hbox(ctx);
-        focusB = Ui.button(ctx, "静观暗室", false);
+        focusB = Ui.button(ctx, "暗室", false);
         focusB.setId(R.id.stage_focus);
-        tactileB = Ui.button(ctx, "掌心把玩", false);
+        tactileB = Ui.button(ctx, "展盘", false);
         tactileB.setId(R.id.stage_tactile);
-        shuffleB = Ui.button(ctx, "随机重逢", false);
+        shuffleB = Ui.button(ctx, "随机", false);
         shuffleB.setId(R.id.stage_shuffle);
         experience.addView(focusB, weightLp());
         experience.addView(hgap(ctx));
         experience.addView(tactileB, weightLp());
         experience.addView(hgap(ctx));
         experience.addView(shuffleB, weightLp());
-        content.addView(experience);
-        content.addView(Ui.spacer(ctx, 10));
+        tools[2].addView(experience);
+        tools[2].addView(Ui.spacer(ctx, 10));
         Button atelier = Ui.button(ctx, "徽章与流麻 · 进入掌心工作室", true);
         atelier.setId(R.id.stage_keepsake);
         atelier.setOnClickListener(v -> {
@@ -348,7 +383,7 @@ public final class StagePanel extends FrameLayout {
             for (int i = 0; i < Math.min(6, order.size()); i++) exhibition.add(order.get((index + i) % order.size()).copy());
             host.onOpenKeepsakeStudio(exhibition);
         });
-        content.addView(atelier, new LinearLayout.LayoutParams(-1, -2));
+        tools[2].addView(atelier, new LinearLayout.LayoutParams(-1, -2));
 
         focusB.setOnClickListener(v -> enterFocus());
         tactileB.setOnClickListener(v -> {
@@ -366,7 +401,8 @@ public final class StagePanel extends FrameLayout {
 
         emptyBox = Ui.vbox(ctx);
         emptyBox.setVisibility(GONE);
-        content.addView(emptyBox);
+        emptyBox.setPadding(Ui.dp(ctx, 22), Ui.dp(ctx, 22), Ui.dp(ctx, 22), 0);
+        page.addView(emptyBox);
 
         prevB.setOnClickListener(v -> move(-1));
         nextB.setOnClickListener(v -> move(1));
@@ -384,6 +420,14 @@ public final class StagePanel extends FrameLayout {
             if (cur != null) host.onShare(cur);
         });
         buildFocus(ctx);
+    }
+
+    private void selectTool(int index) {
+        selectedTool = index;
+        for (int i = 0; i < tools.length; i++) {
+            tools[i].setVisibility(i == index ? VISIBLE : GONE);
+            Ui.tab(getContext(), categories[i], i == index);
+        }
     }
 
     private void updateHintText() {
@@ -478,6 +522,7 @@ public final class StagePanel extends FrameLayout {
         originalPhoto = false;
         backShown = false;
         Ui.haptic(getContext(), d < 0 ? prevB : nextB);
+        Ui.reveal(focused ? focusArt : cardFace);
         bind();
         Item cur = current();
         if (cur != null) host.onSelectionChanged(cur.id);
@@ -510,6 +555,7 @@ public final class StagePanel extends FrameLayout {
             applyMotion();
         }
         flipB.setText(backShown ? "看正面" : "翻面");
+        hintTv.setVisibility(backShown ? INVISIBLE : VISIBLE);
     }
 
     private void resetFace() {
@@ -521,6 +567,7 @@ public final class StagePanel extends FrameLayout {
         art.setVisibility(backShown ? GONE : VISIBLE);
         backScroll.setVisibility(backShown ? VISIBLE : GONE);
         flipB.setText(backShown ? "看正面" : "翻面");
+        hintTv.setVisibility(backShown ? INVISIBLE : VISIBLE);
     }
 
     private void bind() {
@@ -543,6 +590,7 @@ public final class StagePanel extends FrameLayout {
             return;
         }
         emptyBox.setVisibility(GONE);
+        viewing.setVisibility(VISIBLE);
         applyPresentation();
 
         focusTitle.setText(it.title);
@@ -568,7 +616,7 @@ public final class StagePanel extends FrameLayout {
         noteTv.setGravity(hasNote && it.note.length() > 36 ? Gravity.START : Gravity.CENTER_HORIZONTAL);
         metaTv.setText("入藏于 " + Ui.dateStr(it.created) + "  ·  " + Ui.materialName(it.material));
 
-        favB.setText(it.favorite ? "♥ 已心动" : "♡ 心动");
+        favB.setText(it.favorite ? "已心动" : "心动");
         Ui.restyleChip(ctx, favB, it.favorite);
 
         prevB.setEnabled(index > 0);
@@ -644,6 +692,8 @@ public final class StagePanel extends FrameLayout {
         Ui.restyleChip(getContext(), originalB, original);
 
         lampB.setText("灯光 · " + DisplayFrame.LAMP_NAMES[lamp]);
+        lampB.setEnabled(!original);
+        lampB.setAlpha(original ? .45f : 1f);
         Ui.restyleChip(getContext(), lampB, lamp != DisplayFrame.LAMP_HALOGEN && !original);
 
         Ui.restyleChip(getContext(), loupeB, loupeActive && !original);
@@ -669,10 +719,12 @@ public final class StagePanel extends FrameLayout {
     private void buildFocus(Context ctx) {
         focusBox = Ui.vbox(ctx);
         focusBox.setBackgroundColor(Ui.VELVET);
-        focusBox.setPadding(Ui.dp(ctx, 22), Ui.dp(ctx, 18), Ui.dp(ctx, 22), Ui.dp(ctx, 22));
+        boolean shortScreen = getResources().getConfiguration().screenHeightDp < 520;
+        int inset = Ui.dp(ctx, shortScreen ? 6 : 18);
+        focusBox.setPadding(inset, inset, inset, inset);
         LinearLayout top = Ui.hbox(ctx);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label = Ui.eyebrow(ctx, "PRIVATE VIEWING ROOM · 静观暗室");
+        TextView label = Ui.eyebrow(ctx, "静观暗室");
         label.setTextColor(Ui.CHAMPAGNE);
         top.addView(label, weightLp());
         Button close = Ui.darkButton(ctx, "退出暗室", false);
@@ -691,20 +743,20 @@ public final class StagePanel extends FrameLayout {
         });
         focusBox.addView(focusArt, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        focusBox.addView(Ui.spacer(ctx, 16));
+        if (!shortScreen) focusBox.addView(Ui.spacer(ctx, 16));
 
         focusTitle = Ui.serifBold(ctx, "", 24f, Ui.PAPER);
         focusTitle.setMaxLines(2);
         focusTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        focusBox.addView(focusTitle);
+        if (!shortScreen) focusBox.addView(focusTitle);
         focusBox.addView(Ui.spacer(ctx, 4));
         focusMeta = Ui.text(ctx, "", 12f, 0xFFB8C4BC);
-        focusBox.addView(focusMeta);
-        focusBox.addView(Ui.spacer(ctx, 16));
+        if (!shortScreen) focusBox.addView(focusMeta);
+        if (!shortScreen) focusBox.addView(Ui.spacer(ctx, 16));
 
         LinearLayout navigation = Ui.hbox(ctx);
-        focusPrev = Ui.darkButton(ctx, "‹ 上一件", false);
-        focusNext = Ui.darkButton(ctx, "下一件 ›", false);
+        focusPrev = Ui.darkButton(ctx, "‹ 上件", false);
+        focusNext = Ui.darkButton(ctx, "下件 ›", false);
         focusPrev.setOnClickListener(v -> move(-1));
         focusNext.setOnClickListener(v -> move(1));
         navigation.addView(focusPrev, weightLp());
@@ -720,6 +772,7 @@ public final class StagePanel extends FrameLayout {
         if (current() == null) return;
         focused = true;
         mainScroll.setVisibility(GONE);
+        host.onFocusChanged(true);
         focusBox.setVisibility(VISIBLE);
         applyMotion();
     }
@@ -729,6 +782,7 @@ public final class StagePanel extends FrameLayout {
         focused = false;
         focusBox.setVisibility(GONE);
         mainScroll.setVisibility(VISIBLE);
+        host.onFocusChanged(false);
         applyMotion();
         return true;
     }
@@ -738,6 +792,7 @@ public final class StagePanel extends FrameLayout {
     }
 
     public void saveState(android.os.Bundle out) {
+        out.putInt("stageTool", selectedTool);
         out.putBoolean("stageOriginal", originalPhoto);
         out.putBoolean("stageLoupe", loupeActive);
         out.putBoolean("stageBack", backShown);
@@ -745,6 +800,7 @@ public final class StagePanel extends FrameLayout {
     }
 
     public void restoreState(android.os.Bundle in) {
+        selectTool(in.getInt("stageTool", 0));
         originalPhoto = in.getBoolean("stageOriginal", false);
         loupeActive = in.getBoolean("stageLoupe", false);
         backShown = in.getBoolean("stageBack", false);
@@ -778,6 +834,7 @@ public final class StagePanel extends FrameLayout {
             emptyAddB.setOnClickListener(v -> host.onRequestAdd());
             emptyBox.addView(emptyAddB);
         }
+        viewing.setVisibility(GONE);
         emptyBox.setVisibility(VISIBLE);
     }
 }

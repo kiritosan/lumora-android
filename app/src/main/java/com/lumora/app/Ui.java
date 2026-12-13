@@ -22,16 +22,16 @@ import java.util.Locale;
 /** 视觉常量与程序化 UI 小工具：暖纸/墨青/苔灰/铜/香槟。 */
 public final class Ui {
 
-    public static final int PAPER = 0xFFF7F5F0;
-    public static final int INK = 0xFF183B38;
-    public static final int INK_SOFT = 0xFF2E4A47;
-    public static final int MUTED = 0xFF667265;
-    public static final int COPPER = 0xFFAF7449;
-    public static final int CHAMPAGNE = 0xFFD6B675;
+    public static final int PAPER = 0xFFF5F3EE;
+    public static final int INK = 0xFF192839;
+    public static final int INK_SOFT = 0xFF334457;
+    public static final int MUTED = 0xFF566475;
+    public static final int COPPER = 0xFF8C5C25;
+    public static final int CHAMPAGNE = 0xFFEDCD8E;
     public static final int CARD = 0xFFFFFDF8;
     public static final int LINE = 0xFFE5E6DF;
-    public static final int OBSIDIAN = 0xFF121817;
-    public static final int OBSIDIAN_SURFACE = 0xFF1A2422;
+    public static final int OBSIDIAN = 0xFF121B2D;
+    public static final int OBSIDIAN_SURFACE = 0xFF1F3144;
     public static final int OBSIDIAN_LINE = 0xFF2B3A37;
     public static final int BRASS = 0xFFC8A464;
     public static final int VELVET = 0xFF0E1413;
@@ -82,42 +82,43 @@ public final class Ui {
     public static GradientDrawable glass(Context c, float radius) {
         GradientDrawable g = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            new int[] {0xFFFFFFFF, 0xF5FFFEFA, 0xEBE8EDE7});
-        g.setCornerRadius(dp(c, radius));
-        g.setStroke(Math.max(1, dp(c, 1)), 0xDDFFFFFF);
+            new int[] {0xFFFFFFFF, 0xF5FFFEFA, 0xF5E9EEF4});
+        g.setCornerRadius(dp(c, Math.min(radius, 12)));
+        g.setStroke(Math.max(1, dp(c, 1)), 0xFFCAD1D9);
         return g;
     }
 
     public static GradientDrawable canvasBackground() {
         return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[] {0xFFF8F5EF, 0xFFF3F5F0, 0xFFECEFE9});
+            new int[] {0xFFF8F7F2, 0xFFF1F2F4, 0xFFDFE5ED});
     }
 
     /** Dark velvet curator cabinet surface with subtle brass rim. */
     public static GradientDrawable darkGlass(Context c, float radius) {
         GradientDrawable g = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            new int[] {0xFF212D2B, 0xFF182220, 0xFF121918});
-        g.setCornerRadius(dp(c, radius));
-        g.setStroke(Math.max(1, dp(c, 1)), 0x44D6B675);
+            new int[] {0xFF26384C, 0xFF19283C, 0xFF121C2D});
+        g.setCornerRadius(dp(c, Math.min(radius, 12)));
+        g.setStroke(Math.max(1, dp(c, 1)), 0x44EDCD8E);
         return g;
     }
 
     public static Button darkButton(Context c, String s, boolean accent) {
         Button b = new Button(c);
         b.setText(s);
+        b.setStateListAnimator(null);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         b.setAllCaps(false);
         b.setMinHeight(dp(c, 48));
         b.setMinimumHeight(dp(c, 48));
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
+        b.setMinWidth(dp(c, 48));
+        b.setMinimumWidth(dp(c, 48));
         b.setPadding(dp(c, 12), 0, dp(c, 12), 0);
         GradientDrawable bg = accent
             ? rounded(c, CHAMPAGNE, 24, null, 0)
             : darkGlass(c, 24);
         b.setTextColor(accent ? OBSIDIAN : PAPER);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33D6B675),
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33EDCD8E),
             bg, rounded(c, 0xFFFFFFFF, 24, null, 0)));
         return b;
     }
@@ -127,7 +128,7 @@ public final class Ui {
         t.setMinHeight(dp(c, 48));
         t.setMinWidth(dp(c, 54));
         t.setGravity(android.view.Gravity.CENTER);
-        t.setPadding(dp(c, 13), dp(c, 6), dp(c, 13), dp(c, 6));
+        t.setPadding(dp(c, 7), dp(c, 6), dp(c, 7), dp(c, 6));
         t.setFocusable(true);
         restyleDarkChip(c, t, selected);
         return t;
@@ -139,7 +140,7 @@ public final class Ui {
         t.setContentDescription(t.getText() + (selected ? "（已选中）" : ""));
         t.setBackground(selected
             ? rounded(c, CHAMPAGNE, 20, null, 0)
-            : rounded(c, 0xFF1A2523, 20, 0x44D6B675, 1));
+            : rounded(c, 0xFF1A2523, 20, 0x44EDCD8E, 1));
     }
 
     public static TextView text(Context c, String s, float sp, int color) {
@@ -171,27 +172,65 @@ public final class Ui {
         return t;
     }
 
-    /** 实心/描边按钮，最小触控高 48dp、无系统默认最小宽。 */
     public static Button button(Context c, String s, boolean filled) {
-        Button b = new Button(c);
-        b.setText(s);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        b.setAllCaps(false);
-        b.setMinHeight(dp(c, 48));
-        b.setMinimumHeight(dp(c, 48));
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setPadding(dp(c, 12), 0, dp(c, 12), 0);
-        if (filled) {
-            b.setBackground(rounded(c, INK, 24, null, 0));
-            b.setTextColor(PAPER);
-        } else {
-            b.setBackground(glass(c, 24));
-            b.setTextColor(INK);
-        }
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x247F937F),
-            b.getBackground(), rounded(c, 0xFFFFFFFF, 24, null, 0)));
-        return b;
+        Button button = new Button(c);
+        button.setStateListAnimator(null);
+        button.setAllCaps(false);
+        button.setText(s);
+        button.setTextSize(14);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setMinWidth(dp(c, 48));
+        button.setMinimumWidth(dp(c, 48));
+        button.setMinHeight(dp(c, 50));
+        button.setMinimumHeight(dp(c, 50));
+        button.setPadding(dp(c, 10), dp(c, 7), dp(c, 10), dp(c, 7));
+        button.setTextColor(new ColorStateList(new int[][]{
+            {-android.R.attr.state_enabled}, {}}, new int[]{filled ? 0xff9ca7b4 : MUTED, filled ? PAPER : INK}));
+        GradientDrawable face = filled ? darkGlass(c, 9) : rounded(c, 0xfffdfcf9, 9, 0xffb8c1cb, 1);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55d9b878), face, null));
+        return button;
+    }
+
+    /** The middle divider reserves space without adding dummy children or stealing taps. */
+    public static LinearLayout actions(Context c) {
+        LinearLayout row = hbox(c);
+        GradientDrawable gap = new GradientDrawable();
+        gap.setColor(Color.TRANSPARENT);
+        gap.setSize(dp(c, 10), 1);
+        row.setDividerDrawable(gap);
+        row.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        return row;
+    }
+
+    public static LinearLayout.LayoutParams equal() {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    }
+
+    public static LinearLayout choice(Context c, String title, String value) {
+        LinearLayout row = actions(c);
+        row.setMinimumHeight(dp(c, 54));
+        row.setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8));
+        row.setBackground(rounded(c, CARD, 9, 0xffc6cdd5, 1));
+        touchSurface(c, row, 9);
+        row.addView(text(c, title, 14, INK));
+        TextView detail = text(c, value, 13, MUTED);
+        detail.setGravity(android.view.Gravity.END);
+        detail.setMaxLines(2);
+        detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(detail, equal());
+        row.addView(text(c, "›", 21, COPPER));
+        row.setContentDescription(title + "，" + value);
+        return row;
+    }
+
+    public static void reveal(View view) {
+        if (!animationsEnabled(view.getContext())) return;
+        view.animate().cancel();
+        view.setAlpha(.66f);
+        view.setTranslationY(dp(view.getContext(), 8));
+        view.animate().translationY(0).alpha(1).setDuration(180)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     /** 可切换 chips；selected 态由调用方刷新。 */
@@ -200,7 +239,7 @@ public final class Ui {
         t.setMinHeight(dp(c, 48));
         t.setMinWidth(dp(c, 56));
         t.setGravity(android.view.Gravity.CENTER);
-        t.setPadding(dp(c, 14), dp(c, 6), dp(c, 14), dp(c, 6));
+        t.setPadding(dp(c, 9), dp(c, 6), dp(c, 9), dp(c, 6));
         t.setFocusable(true);
         restyleChip(c, t, selected);
         return t;
@@ -211,7 +250,25 @@ public final class Ui {
         t.setSelected(selected);
         t.setContentDescription(t.getText()
             + (selected ? "（已选中）" : ""));
-        t.setBackground(selected ? rounded(c, INK, 20, null, 0) : glass(c, 20));
+        GradientDrawable face = selected ? rounded(c, INK, 8, CHAMPAGNE, 1.5f)
+            : rounded(c, 0xfffdfcf9, 8, 0xffc6cdd5, 1);
+        t.setTypeface(Typeface.create(selected ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55d9b878), face, null));
+    }
+
+    /** A tab has a baseline marker, leaving filled faces for commands. */
+    public static void tab(Context c, TextView label, boolean selected) {
+        label.setSelected(selected);
+        label.setTextColor(selected ? INK : MUTED);
+        label.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        label.setContentDescription(label.getText() + (selected ? "，已选中" : ""));
+        GradientDrawable rule = rounded(c, selected ? COPPER : 0xffc2cbd5, 1, null, 0);
+        rule.setSize(-1, dp(c, selected ? 3 : 1));
+        android.graphics.drawable.LayerDrawable line = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{rule});
+        line.setLayerGravity(0, android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL);
+        label.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44d9b878), line,
+            rounded(c, Color.WHITE, 6, null, 0)));
     }
 
     public static View hairline(Context c) {
@@ -257,7 +314,7 @@ public final class Ui {
 
     /** Actionable cards get the same optical touch feedback as buttons. */
     public static void touchSurface(Context c, View v, float radius) {
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x227F937F), null,
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x33d9b878), null,
             rounded(c, 0xFFFFFFFF, radius, null, 0)));
         v.setFocusable(true);
     }

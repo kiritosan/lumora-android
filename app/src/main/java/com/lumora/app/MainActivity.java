@@ -56,6 +56,9 @@ public final class MainActivity extends Activity
     private final AppState.DataListener dataListener = this::onDataChanged;
     private boolean resumed = false;
 
+    private static final int TAB_DESKTOP = 3;
+    private DesktopPanel desktop;
+    private LinearLayout navWrap;
     private int currentTab = TAB_HOME;
     private boolean tableIsDetail = false;
     private int tableReturnTab = TAB_HOME;
@@ -80,9 +83,9 @@ public final class MainActivity extends Activity
     private StagePanel stage;
     private ProfilePanel mine;
     private EditPanel editPanel;
-    private final TextView[] navLabels = new TextView[3];
-    private final View[] navCells = new View[3];
-    private final GalleryMark[] navIcons = new GalleryMark[3];
+    private final TextView[] navLabels = new TextView[4];
+    private final View[] navCells = new View[4];
+    private final GalleryMark[] navIcons = new GalleryMark[4];
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -118,20 +121,21 @@ public final class MainActivity extends Activity
         root.addView(body, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout nav = new LinearLayout(this);
+        LinearLayout nav = Ui.actions(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setBackground(Ui.glass(this, 26));
+        nav.setBackgroundColor(Ui.OBSIDIAN);
         nav.setElevation(Ui.dp(this, 14));
-        nav.setShowDividers(LinearLayout.SHOW_DIVIDER_NONE);
-        String[] names = {"藏馆", "光桌", "我的"};
-        int[] ids = {R.id.nav_home, R.id.nav_table, R.id.nav_mine};
-        for (int i = 0; i < 3; i++) {
+
+        String[] names = {"藏馆", "光桌", "我的", "桌面"};
+        int[] ids = {R.id.nav_home, R.id.nav_table, R.id.nav_mine, R.id.nav_desktop};
+        for (int i : new int[]{TAB_HOME, TAB_TABLE, TAB_DESKTOP, TAB_MINE}) {
             final int tab = i;
             LinearLayout cell = Ui.vbox(this);
             cell.setGravity(Gravity.CENTER);
             cell.setMinimumHeight(Ui.dp(this, 64));
             cell.setId(ids[i]);
             cell.setClickable(true);
+            Ui.touchSurface(this, cell, 8);
             cell.setFocusable(true);
             GalleryMark icon = new GalleryMark(this, i);
             cell.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26)));
@@ -161,26 +165,42 @@ public final class MainActivity extends Activity
             navLabels[i] = label;
             navCells[i] = cell;
         }
-        LinearLayout navWrap = Ui.vbox(this);
-        navWrap.setPadding(Ui.dp(this, 16), Ui.dp(this, 4),
-            Ui.dp(this, 16), Ui.dp(this, 8));
-        navWrap.addView(nav, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 64)));
+        navWrap = Ui.vbox(this);
+        navWrap.setBackgroundColor(Ui.OBSIDIAN);
+        navWrap.setPadding(Ui.dp(this, 8), Ui.dp(this, 5), Ui.dp(this, 8), Ui.dp(this, 5));
+        navWrap.addView(nav, new LinearLayout.LayoutParams(-1, -2));
         root.addView(navWrap);
 
         setContentView(root);
 
         home = new HomePanel(this, this, app.repo(), app.io());
         stage = new StagePanel(this, this, app.repo(), app.io());
+        desktop = new DesktopPanel(this);
         mine = new ProfilePanel(this, this);
         editPanel = new EditPanel(this, this, app.repo());
     }
 
+    @Override public void onFocusChanged(boolean focused) {
+        navWrap.setVisibility(focused || editVisible ? View.GONE : View.VISIBLE);
+    }
+
     private void switchTab(int tab) {
+        if (tab != TAB_TABLE) stage.exitFocus();
+        if (currentTab != tab) {
+            View focused = getCurrentFocus();
+            if (focused != null) {
+                android.view.inputmethod.InputMethodManager keyboard =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (keyboard != null) keyboard.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+                focused.clearFocus();
+            }
+        }
+        boolean changed = currentTab != tab;
         currentTab = tab;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < navLabels.length; i++) {
             boolean on = i == tab;
-            navLabels[i].setTextColor(on ? Ui.INK : Ui.MUTED);
+            navLabels[i].setTextColor(on ? Ui.CHAMPAGNE : 0xffc5cedb);
+            navCells[i].setBackground(on ? Ui.rounded(this, 0xff304055, 8, 0x77edcd8e, 1) : null);
             navLabels[i].setTypeface(on
                 ? android.graphics.Typeface.DEFAULT_BOLD
                 : android.graphics.Typeface.DEFAULT);
@@ -198,6 +218,8 @@ public final class MainActivity extends Activity
             Ui.contentWidth(this), ViewGroup.LayoutParams.MATCH_PARENT);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         content.addView(panel, lp);
+        if (tab == TAB_DESKTOP) desktop.refresh();
+        if (changed) Ui.reveal(panel);
         applyTiltState();
     }
 
@@ -205,6 +227,7 @@ public final class MainActivity extends Activity
         switch (i) {
             case TAB_TABLE: return "光桌";
             case TAB_MINE: return "我的";
+            case TAB_DESKTOP: return "桌面";
             default: return "藏馆";
         }
     }
@@ -213,6 +236,7 @@ public final class MainActivity extends Activity
         switch (tab) {
             case TAB_TABLE: return stage;
             case TAB_MINE: return mine;
+            case TAB_DESKTOP: return desktop;
             default: return home;
         }
     }
@@ -229,6 +253,7 @@ public final class MainActivity extends Activity
     }
 
     private void refreshAll() {
+        if (currentTab == TAB_DESKTOP) desktop.refresh();
         if (app.storeReady()) {
             List<Item> items = app.store().all();
             home.setItems(items);
@@ -596,6 +621,8 @@ public final class MainActivity extends Activity
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         overlay.addView(editPanel, lp);
         overlay.setVisibility(View.VISIBLE);
+        navWrap.setVisibility(View.GONE);
+        Ui.reveal(editPanel);
         applyTiltState();
     }
 
@@ -603,6 +630,7 @@ public final class MainActivity extends Activity
         editVisible = false;
         overlay.removeAllViews();
         overlay.setVisibility(View.GONE);
+        navWrap.setVisibility(stage.isFocused() ? View.GONE : View.VISIBLE);
         applyTiltState();
         // 编辑关闭后领养暂挂草稿（后台导入完成时本页正开着编辑）
         adoptPendingDraft();
@@ -1120,6 +1148,7 @@ public final class MainActivity extends Activity
         if (savingDraftId != null) out.putString("savingDraftId", savingDraftId);
         if (deferredIntent != null) out.putParcelable("deferredIntent", deferredIntent);
         home.saveState(out);
+        desktop.saveState(out);
         mine.saveState(out);
         stage.saveState(out);
     }
@@ -1139,6 +1168,7 @@ public final class MainActivity extends Activity
         tableReturnTab = in.getInt("returnTab", TAB_HOME);
         selectedId = in.getString("selectedId", null);
         pendingCameraName = in.getString("pendingCamera", null);
+        desktop.restoreState(in);
         int tab = in.getInt("tab", TAB_HOME);
         switchTab(tab);
         home.restoreState(in);

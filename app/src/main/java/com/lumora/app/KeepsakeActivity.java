@@ -9,13 +9,10 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +27,7 @@ public final class KeepsakeActivity extends Activity {
     private KeepsakeView room;
     private KeepsakeSound sound;
     private TextView status;
-    private Spinner shapeSpinner;
+    private LinearLayout shapePicker;
     private LinearLayout colors;
     private Button primary, audioButton;
     private final TextView[] tabs = new TextView[3];
@@ -66,18 +63,18 @@ public final class KeepsakeActivity extends Activity {
     private void build() {
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackground(Ui.canvasBackground());
         LinearLayout page = Ui.vbox(this); page.setPadding(Ui.dp(this, 18), Ui.dp(this, 24), Ui.dp(this, 18), Ui.dp(this, 28));
-        page.addView(Ui.eyebrow(this, "LUMORA · POCKET ATELIER"));
-        LinearLayout heading = Ui.hbox(this);
-        heading.addView(Ui.serifBold(this, "把一束光，握在手心。", 24, Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout heading = Ui.actions(this);
+        heading.addView(Ui.serifBold(this, "掌心工作室", 24, Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
         Button close = Ui.button(this, "收起", false); close.setOnClickListener(v -> finish()); heading.addView(close); page.addView(heading);
-        LinearLayout modes = Ui.hbox(this);
-        String[] names = {"徽章架", "弹性币", "琉光流麻"};
+        LinearLayout modes = Ui.actions(this);
+        String[] names = {"圆章架", "弹性章", "流麻"};
         for (int i = 0; i < 3; i++) {
             final int next = i;
             tabs[i] = Ui.chip(this, names[i], mode == i);
             tabs[i].setOnClickListener(v -> { mode = next; applyMode(); persist(); });
             modes.addView(tabs[i], new LinearLayout.LayoutParams(0, -2, 1));
         }
+        page.addView(Ui.spacer(this, 16));
         page.addView(modes); page.addView(Ui.spacer(this, 10));
         room = new KeepsakeView(this); room.setId(R.id.keepsake_canvas);
         int height = Math.max(Ui.dp(this, 240), Math.min(Ui.dp(this, 460), getResources().getDisplayMetrics().heightPixels / 2));
@@ -85,49 +82,69 @@ public final class KeepsakeActivity extends Activity {
         status = Ui.text(this, "正在从藏馆取出展品…", 13, Ui.MUTED);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); page.addView(status);
         page.addView(Ui.spacer(this, 10));
-        shapeSpinner = new Spinner(this); shapeSpinner.setContentDescription("徽章立体轮廓"); shapeSpinner.setMinimumHeight(Ui.dp(this, 48));
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, KeepsakeRenderer.SHAPES);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); shapeSpinner.setAdapter(adapter);
-        shapeSpinner.setSelection(shape); page.addView(shapeSpinner, new LinearLayout.LayoutParams(-1, -2));
-        shapeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int position, long id) { shape = position; applyMode(); persist(); }
-            @Override public void onNothingSelected(AdapterView<?> p) { }
-        });
-        LinearLayout actions = Ui.hbox(this);
-        primary = Ui.button(this, "轻弹一下", true); primary.setId(R.id.keepsake_nudge); primary.setOnClickListener(v -> room.nudge());
+        shapePicker = Ui.vbox(this);
+        page.addView(shapePicker, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout actions = Ui.actions(this);
+        primary = Ui.button(this, "轻弹", true); primary.setId(R.id.keepsake_nudge); primary.setOnClickListener(v -> room.nudge());
         actions.addView(primary, new LinearLayout.LayoutParams(0, -2, 1));
-        Button flip = Ui.button(this, "翻看背扣", false); flip.setOnClickListener(v -> room.flip()); actions.addView(flip, new LinearLayout.LayoutParams(0, -2, 1));
-        Button rest = Ui.button(this, "静静安放", false); rest.setOnClickListener(v -> room.settle()); actions.addView(rest, new LinearLayout.LayoutParams(0, -2, 1));
+        Button flip = Ui.button(this, "翻面", false); flip.setOnClickListener(v -> room.flip()); actions.addView(flip, new LinearLayout.LayoutParams(0, -2, 1));
+        Button rest = Ui.button(this, "归位", false); rest.setOnClickListener(v -> room.settle()); actions.addView(rest, new LinearLayout.LayoutParams(0, -2, 1));
+        page.addView(Ui.spacer(this, 12));
         page.addView(actions);
+        page.addView(Ui.spacer(this, 16));
         colors = Ui.vbox(this);
         colors.addView(Ui.text(this, "琉璃与浮光 · 你的专属配色", 14, Ui.INK));
         android.widget.HorizontalScrollView paletteScroll = new android.widget.HorizontalScrollView(this);
-        paletteScroll.setHorizontalScrollBarEnabled(false); LinearLayout paletteRow = Ui.hbox(this);
+        paletteScroll.setHorizontalScrollBarEnabled(false); LinearLayout paletteRow = Ui.actions(this);
         for (int i = 0; i < KeepsakeRenderer.PALETTES.length; i++) {
             final int preset = i;
             Button color = Ui.button(this, KeepsakeRenderer.PALETTES[i], false);
             color.setOnClickListener(v -> { a = KeepsakeRenderer.COLOR_A[preset]; b = KeepsakeRenderer.COLOR_B[preset]; room.setColors(a, b); persist(); });
+            android.graphics.drawable.GradientDrawable swatch = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{KeepsakeRenderer.COLOR_A[i], KeepsakeRenderer.COLOR_B[i]});
+            swatch.setCornerRadius(Ui.dp(this, 10));
+            swatch.setSize(Ui.dp(this, 20), Ui.dp(this, 20));
+            color.setCompoundDrawablesRelativeWithIntrinsicBounds(swatch, null, null, null);
+            color.setCompoundDrawablePadding(Ui.dp(this, 8));
             paletteRow.addView(color);
         }
-        paletteScroll.addView(paletteRow); colors.addView(paletteScroll);
-        LinearLayout customize = Ui.hbox(this);
-        Button liquidColor = Ui.button(this, "自定义液体色", false); liquidColor.setId(R.id.keepsake_color);
+        paletteScroll.addView(paletteRow);
+        colors.addView(Ui.spacer(this, 10));
+        colors.addView(paletteScroll);
+        colors.addView(Ui.spacer(this, 10));
+        LinearLayout customize = Ui.actions(this);
+        Button liquidColor = Ui.button(this, "液体颜色", false); liquidColor.setId(R.id.keepsake_color);
         liquidColor.setOnClickListener(v -> chooseColor(false)); customize.addView(liquidColor, new LinearLayout.LayoutParams(0, -2, 1));
-        Button glitterColor = Ui.button(this, "自定义亮片色", false); glitterColor.setOnClickListener(v -> chooseColor(true));
+        Button glitterColor = Ui.button(this, "亮片颜色", false); glitterColor.setOnClickListener(v -> chooseColor(true));
         customize.addView(glitterColor, new LinearLayout.LayoutParams(0, -2, 1)); colors.addView(customize); page.addView(colors);
         audioButton = Ui.button(this, "", false); audioButton.setId(R.id.keepsake_sound);
         audioButton.setOnClickListener(v -> { soundEnabled = !soundEnabled; if (sound != null) sound.enabled = soundEnabled; updateAudio(); persist(); });
+        colors.addView(Ui.spacer(this, 12));
         page.addView(audioButton);
+        page.addView(Ui.spacer(this, 12));
         page.addView(Ui.text(this, "只读展览，不修改收藏。声音轻柔且跟随静音与媒体音量；后台暂停动画、传感器与音效。", 12, Ui.MUTED));
         scroll.addView(page); setContentView(scroll); applyMode(); updateAudio();
     }
 
     private void applyMode() {
         room.configure(mode, shape, a, b);
-        for (int i = 0; i < tabs.length; i++) Ui.restyleChip(this, tabs[i], mode == i);
-        shapeSpinner.setEnabled(mode != KeepsakeView.SHELF);
+        for (int i = 0; i < tabs.length; i++) Ui.tab(this, tabs[i], mode == i);
+        shapePicker.removeAllViews();
+        if (mode != KeepsakeView.SHELF) {
+            shapePicker.addView(Ui.spacer(this, 10));
+            LinearLayout choice = Ui.choice(this, "徽章轮廓", KeepsakeRenderer.SHAPES[shape]);
+            choice.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("徽章轮廓")
+                .setSingleChoiceItems(KeepsakeRenderer.SHAPES, shape, (dialog, index) -> {
+                    dialog.dismiss();
+                    shape = index;
+                    applyMode();
+                    persist();
+                }).setNegativeButton("取消", null).show());
+            shapePicker.addView(choice);
+        }
         colors.setVisibility(mode == KeepsakeView.RESIN ? View.VISIBLE : View.GONE);
-        primary.setText(mode == 0 ? "拨一束光" : mode == 1 ? "轻弹一下" : "摇落星光");
+        primary.setText(mode == 0 ? "拨转" : mode == 1 ? "轻弹" : "轻摇");
         if (loaded) status.setText(mode == 0 ? "轻触选择圆章 · 流光巡展 · 黄铜双层展架" : mode == 1
             ? "轻触弹起 · 拖动抛掷 · 双击翻面 · 边缘可见厚度" : "拖动搅动 · 倾斜流动 · 轻摇落星 · 长按静置");
     }
@@ -161,10 +178,10 @@ public final class KeepsakeActivity extends Activity {
     private void persist() {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("mode", mode).putInt("shape", shape)
             .putInt("a", a).putInt("b", b).putBoolean("sound", soundEnabled).apply();
-        if (widgetId >= 0) {
+        if (widgetId >= 0 && AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId) != null) {
             WidgetExhibit.prefs(this).edit().putInt("badge_" + widgetId, shape).putInt("liquidA_" + widgetId, a)
                 .putInt("liquidB_" + widgetId, b).apply();
-            LumoraWidget.notifyChanged(this);
+            LumoraWidget.refresh(this, widgetId);
         }
     }
 

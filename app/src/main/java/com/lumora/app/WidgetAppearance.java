@@ -11,7 +11,7 @@ final class WidgetAppearance {
     private WidgetAppearance() { }
 
     static int paper(int theme) {
-        return theme == 1 ? 0xff183b38 : theme == 2 ? 0xffefe0c8 : 0xfff5f1e8;
+        return theme == 1 ? 0xff182432 : theme == 2 ? 0xffefe0c8 : 0xfff6f3eb;
     }
 
     static void apply(RemoteViews views, int theme) {
@@ -19,8 +19,7 @@ final class WidgetAppearance {
         int muted = theme == 1 ? 0xffc3d2c7 : 0xff58665a;
         views.setInt(R.id.widget_root, "setBackgroundResource", theme == 1
             ? R.drawable.widget_bg_night : theme == 2 ? R.drawable.widget_bg_sand : R.drawable.widget_bg);
-        for (int id : new int[]{R.id.widget_title, R.id.widget_note, R.id.widget_previous,
-                R.id.widget_next, R.id.widget_configure, R.id.widget_interact}) views.setTextColor(id, ink);
+        for (int id : new int[]{R.id.widget_title, R.id.widget_note}) views.setTextColor(id, ink);
         views.setTextColor(R.id.widget_sub, muted);
         views.setTextColor(R.id.widget_brand, theme == 1 ? 0xffdfc28b : 0xff8c5935);
         views.setInt(R.id.widget_art, "setBackgroundColor", paper(theme));

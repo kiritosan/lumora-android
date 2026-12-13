@@ -73,6 +73,12 @@ public class LumoraWidget extends AppWidgetProvider {
         });
     }
 
+    static void refresh(Context context, int id) {
+        AppState app = AppState.get(context);
+        app.ensureLoaded();
+        app.io().execute(() -> renderIds(app.app(), new int[]{id}, 0));
+    }
+
     private static void queueRender(Context context, int[] ids, PendingResult pending,
                                      int direction) {
         Context appCtx = context.getApplicationContext();
@@ -116,11 +122,16 @@ public class LumoraWidget extends AppWidgetProvider {
         android.content.SharedPreferences prefs =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         for (int id : ids) {
+            android.appwidget.AppWidgetProviderInfo info = mgr.getAppWidgetInfo(id);
+            if (info == null || !context.getPackageName().equals(info.provider.getPackageName())) continue;
             WidgetExhibit exhibit = WidgetExhibit.load(context, id);
+            if (!prefs.contains("style_" + id)) {
+                prefs.edit().putInt("style_" + id, exhibit.style).putInt("theme_" + id, exhibit.theme).apply();
+            }
             List<Item> candidates = exhibit.candidates(items);
             java.time.LocalDate day = java.time.LocalDate.now();
             if (direction == 2) prefs.edit().putInt("gesture_" + id,
-                Math.floorMod(prefs.getInt("gesture_" + id, 0), 3) + 1).apply();
+                Math.floorMod(prefs.getInt("gesture_" + id, 0) + 1, 3)).apply();
             Item item = exhibit.choose(candidates, prefs.getString("selection_" + id, null), direction == 2 ? 0 : direction,
                 day, prefs.getString("day_" + id, null));
             prefs.edit().putString("selection_" + id, item == null ? null : item.id)
@@ -142,63 +153,36 @@ public class LumoraWidget extends AppWidgetProvider {
         android.appwidget.AppWidgetProviderInfo info = mgr.getAppWidgetInfo(id);
         if (info == null) return;
         Bundle options = mgr.getAppWidgetOptions(id);
-        boolean compact = info.provider.getClassName().equals(Compact.class.getName());
-        boolean wide = info.provider.getClassName().equals(Wide.class.getName());
         int width = options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) : 0;
         int height = options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) : 0;
-        int layout = compact || (!wide && width > 0 && width < 160)
-            ? R.layout.widget_compact
-            : wide || (height > 0 && height < 170)
-                ? R.layout.widget_wide : R.layout.widget_collectible;
-        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
-        WidgetAppearance.apply(views, exhibit.theme);
+        if (width <= 0) width = info.minWidth > 0 ? Math.round(info.minWidth /
+            context.getResources().getDisplayMetrics().density) : 130;
+        if (height <= 0) height = info.minHeight > 0 ? Math.round(info.minHeight /
+            context.getResources().getDisplayMetrics().density) : 110;
+        int gesture = WidgetExhibit.prefs(context).getInt("gesture_" + id, 0);
+        RemoteViews views = compose(context, width, height, item, candidates, exhibit, gesture);
+        bindActions(context, info, id, item, count, exhibit, views);
+        mgr.updateAppWidget(id, views);
+    }
+
+    private static void bindActions(Context context, android.appwidget.AppWidgetProviderInfo info,
+                                    int id, Item item, int count, WidgetExhibit exhibit, RemoteViews views) {
         boolean interactive = exhibit.style >= 3;
-        Bitmap photo = exhibit.style != 1 && !interactive && item != null && item.isPhoto()
-            ? AppState.get(context).repo().loadPhoto(item.photoName, 640) : null;
-        int state = item != null && item.isPhoto() && photo == null
-            ? ArtworkRenderer.PHOTO_FAILED : ArtworkRenderer.PHOTO_OK;
-        Item display = item != null ? item
-            : Item.newProcedural("", "", Item.MATERIAL_MIST, 2);
-        Bitmap artwork;
-        if (interactive && item != null) {
-            int gesture = Math.floorMod(WidgetExhibit.prefs(context).getInt("gesture_" + id, 0), 3);
-            artwork = WidgetKeepsakes.render(context, candidates, item, exhibit, gesture);
-        } else if (exhibit.style == 1 && item != null) {
-            artwork = renderTriptych(context, candidates, item, exhibit);
-        } else {
-            artwork = Bitmap.createBitmap(480, 360, Bitmap.Config.ARGB_8888);
-            WidgetAppearance.draw(new android.graphics.Canvas(artwork), 480, 360,
-                display, photo, state, exhibit.fullImage, exhibit.theme);
-        }
-        views.setImageViewBitmap(R.id.widget_art, artwork);
-        String description = item == null ? "还没有符合范围的藏品"
-            : exhibit.style == 1 ? "三联展陈，从“" + item.title + "”开始，点按查看首件藏品"
-            : "藏品“" + item.title + "”，点按赏光";
-        views.setContentDescription(R.id.widget_art, description);
-        if (interactive && item != null) views.setContentDescription(R.id.widget_art,
-            WidgetExhibit.STYLES[exhibit.style] + "，藏品“" + item.title + "”，点击进入可拖动、旋转和配色的掌心工作室");
-        boolean tiny = layout == R.layout.widget_compact && height > 0 && height < 160;
-        views.setViewVisibility(R.id.widget_sub, tiny ? android.view.View.GONE : android.view.View.VISIBLE);
-        views.setViewVisibility(R.id.widget_title, tiny && exhibit.style != 2 ? android.view.View.GONE : android.view.View.VISIBLE);
-        views.setViewVisibility(R.id.widget_art, tiny && exhibit.style == 2 ? android.view.View.GONE : android.view.View.VISIBLE);
-        views.setViewVisibility(R.id.widget_note, exhibit.style == 2 ? android.view.View.VISIBLE : android.view.View.GONE);
-        views.setInt(R.id.widget_note, "setMaxLines", tiny ? 1 : 2);
-        views.setTextViewText(R.id.widget_note, exhibit.style != 2 ? "" : item == null ? "等一件值得留下的收藏。"
-            : item.note == null || item.note.trim().isEmpty() ? "这一件，还没有写下手记。" : "“" + item.note.trim() + "”");
-        views.setTextViewText(R.id.widget_title,
-            item != null ? item.title : count == 0 ? "展览等待一束光" : "收集第一束光");
-        views.setTextViewText(R.id.widget_sub, item != null
-            ? (item.favorite ? "♥  " : "") + Ui.materialName(item.material)
-                + "  /  " + (exhibit.isPinned(item) ? "常驻展品" : exhibit.daily ? "每日重逢" : Ui.dateCompact(item.created))
-                + "  ·  共 " + count + " 件"
-            : WidgetExhibit.SOURCES[exhibit.source] + " / 暂无匹配");
         Intent open = new Intent(context, MainActivity.class).setAction(ACTION_OPEN_ITEM)
             .setData(Uri.parse("lumora://widget/" + id + "/"
                 + (item == null ? "home" : item.id)));
-        if (item != null) open.putExtra(EXTRA_ITEM_ID, item.id);
-        if (interactive && item != null) open.setClass(context, KeepsakeActivity.class)
-            .putExtra(KeepsakeActivity.EXTRA_MODE, exhibit.style - 3)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        if (item == null) {
+            open.setClass(context, WidgetConfigureActivity.class)
+                .setAction(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        } else {
+            open.putExtra(EXTRA_ITEM_ID, item.id);
+            if (interactive) {
+                open.setClass(context, KeepsakeActivity.class)
+                    .putExtra(KeepsakeActivity.EXTRA_MODE, exhibit.style - 3)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+            }
+        }
         PendingIntent openPi = PendingIntent.getActivity(context, id, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_root, openPi);
@@ -209,22 +193,10 @@ public class LumoraWidget extends AppWidgetProvider {
             ? PendingIntent.getBroadcast(context, id, next,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
             : openPi);
-        views.setTextViewText(R.id.widget_next, count > 1 && !exhibit.isPinned(item) ? "换一件 →" : "赏光 ↗");
-        views.setContentDescription(R.id.widget_next, count > 1 && !exhibit.isPinned(item)
-            ? "在当前展览范围内切换下一件藏品" : "打开当前展品");
         Intent previous = new Intent(ACTION_PREVIOUS).setComponent(info.provider)
             .setData(Uri.parse("lumora://widget/" + id + "/previous"))
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
         boolean canBrowse = count > 1 && !exhibit.isPinned(item);
-        // Keep the three controls readable in the wide layout's narrower text column.
-        boolean showPrevious = !interactive && canBrowse && (layout == R.layout.widget_collectible && (width == 0 || width >= 184)
-            || layout == R.layout.widget_wide && width >= 360);
-        views.setViewVisibility(R.id.widget_previous, showPrevious
-            ? android.view.View.VISIBLE : android.view.View.GONE);
-        if (showPrevious) views.setTextViewText(R.id.widget_next, "下件 →");
-        views.setViewVisibility(R.id.widget_next, interactive ? android.view.View.GONE : android.view.View.VISIBLE);
-        views.setViewVisibility(R.id.widget_interact, interactive && item != null ? android.view.View.VISIBLE : android.view.View.GONE);
-        views.setTextViewText(R.id.widget_interact, exhibit.style == 3 ? "拨转 ↻" : exhibit.style == 4 ? "轻弹 ✦" : "摇一摇 ∿");
         Intent play = new Intent(ACTION_PLAY).setComponent(info.provider)
             .setData(Uri.parse("lumora://widget/" + id + "/play"))
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
@@ -239,8 +211,87 @@ public class LumoraWidget extends AppWidgetProvider {
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
         views.setOnClickPendingIntent(R.id.widget_configure, PendingIntent.getActivity(context, id, configure,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        mgr.updateAppWidget(id, views);
     }
+
+    /** Same rendered content for launchers and the in-app preview. Only the host gets intents. */
+    static RemoteViews compose(Context context, int width, int height, Item item,
+                               List<Item> candidates, WidgetExhibit exhibit, int gesture) {
+        int count = candidates.size();
+        boolean wide = width >= 238 && width >= height * 1.2f;
+        boolean compact = !wide && (height < 190 || width < 126);
+        int layout = wide ? R.layout.widget_wide :
+            compact ? R.layout.widget_compact : R.layout.widget_collectible;
+        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
+        WidgetAppearance.apply(views, exhibit.theme);
+        boolean interactive = exhibit.style >= 3;
+        Bitmap photo = exhibit.style != 1 && !interactive && item != null && item.isPhoto()
+            ? AppState.get(context).repo().loadPhoto(item.photoName, 640) : null;
+        int state = item != null && item.isPhoto() && photo == null
+            ? ArtworkRenderer.PHOTO_FAILED : ArtworkRenderer.PHOTO_OK;
+        Item display = item != null ? item
+            : Item.newProcedural("", "", Item.MATERIAL_MIST, 2);
+        Bitmap artwork;
+        if (interactive && item != null) {
+            artwork = WidgetKeepsakes.render(context, candidates, item, exhibit, Math.floorMod(gesture, 3));
+        } else if (exhibit.style == 1 && item != null) {
+            artwork = renderTriptych(context, candidates, item, exhibit);
+        } else {
+            artwork = Bitmap.createBitmap(480, 360, Bitmap.Config.ARGB_8888);
+            WidgetAppearance.draw(new android.graphics.Canvas(artwork), 480, 360,
+                display, photo, state, exhibit.fullImage, exhibit.theme);
+        }
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        // AppWidgetService limits bitmap memory to 1.5 screenfuls. Keep spare room for host resources.
+        if (artwork.getWidth() * artwork.getHeight() > metrics.widthPixels * metrics.heightPixels) {
+            artwork = Bitmap.createScaledBitmap(artwork, 240, 180, true);
+        }
+        views.setImageViewBitmap(R.id.widget_art, artwork);
+        String description = item == null ? "还没有符合范围的藏品"
+            : exhibit.style == 1 ? "三联展陈，从“" + item.title + "”开始，点按查看首件藏品"
+            : "藏品“" + item.title + "”，点按赏光";
+        views.setContentDescription(R.id.widget_art, description);
+        if (interactive && item != null) views.setContentDescription(R.id.widget_art,
+            WidgetExhibit.STYLES[exhibit.style] + "，藏品“" + item.title + "”，点击进入可拖动、旋转和配色的掌心工作室");
+        boolean note = exhibit.style == 2 && item != null;
+        boolean canBrowse = count > 1 && !exhibit.isPinned(item);
+        boolean play = interactive && item != null;
+        // Reserve the full 48dp hit areas and 8dp gutters before exposing another action.
+        // Leave 2dp for rounding each independently measured child on fractional-density screens.
+        int available = wide ? (width - 22) * 3 / 5 - 2 : width - (compact ? 6 : 18);
+        int slots = (available + 8) / 56;
+        boolean showPlay = play && slots >= 2;
+        int browseSlots = slots - 1 - (showPlay ? 1 : 0);
+        show(views, R.id.widget_previous, canBrowse && browseSlots >= 2);
+        show(views, R.id.widget_next, canBrowse && browseSlots >= 1);
+        show(views, R.id.widget_interact, showPlay);
+        views.setContentDescription(R.id.widget_interact, exhibit.style == 3 ? "拨转圆章" :
+            exhibit.style == 4 ? "轻弹徽章" : "摇动流麻");
+        int room = height - (wide ? 64 : 124);
+        float scale = Math.max(1f, context.getResources().getConfiguration().fontScale);
+        int lines = (int) (room / (24 * scale));
+        boolean textOnly = note && !wide && lines < 2;
+        if (textOnly) lines = (int) ((height - 64) / (24 * scale));
+        show(views, R.id.widget_art, !textOnly && item != null);
+        show(views, R.id.widget_title, item == null || lines >= (note ? 2 : 1));
+        show(views, R.id.widget_note, note);
+        show(views, R.id.widget_sub, !note && lines >= 2);
+        show(views, R.id.widget_brand, !note && lines >= 3 && item != null);
+        views.setInt(R.id.widget_note, "setMaxLines", lines >= 3 ? 2 : 1);
+        views.setTextViewText(R.id.widget_note, !note ? "" : item.note == null || item.note.trim().isEmpty()
+            ? "还没有手记" : item.note.trim());
+        views.setTextViewText(R.id.widget_title, item != null ? item.title : "暂无展品");
+        views.setTextViewText(R.id.widget_brand, item == null ? "" : WidgetExhibit.STYLES[exhibit.style] + "   /   " + count);
+        views.setTextViewText(R.id.widget_sub, item != null
+            ? Ui.materialName(item.material) + "   ·   " + (exhibit.isPinned(item) ? "常驻" :
+                exhibit.daily ? "每日轮换" : Ui.dateCompact(item.created))
+            : "点按设置调整范围");
+        return views;
+    }
+
+    private static void show(RemoteViews views, int id, boolean visible) {
+        views.setViewVisibility(id, visible ? android.view.View.VISIBLE : android.view.View.GONE);
+    }
+
     private static Bitmap renderTriptych(Context context, List<Item> items, Item selected, WidgetExhibit exhibit) {
         Bitmap bitmap = Bitmap.createBitmap(480, 360, Bitmap.Config.ARGB_8888);
         android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);

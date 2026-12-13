@@ -25,6 +25,7 @@ final class KeepsakeView extends View implements SensorEventListener {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Bitmap> art = new ArrayList<>();
     private final GestureDetector gestures;
+    private RadialGradient velvet;
     private SensorManager sensors;
     private boolean registered, active, dragging, released, pressed, soundArmed;
     private float downX, downY, lastX, lastY, pitch = -10, yaw, phase, tilt;
@@ -87,14 +88,18 @@ final class KeepsakeView extends View implements SensorEventListener {
         soundArmed = false;
     }
 
-    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) { coin.reset(w, h); }
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        coin.reset(w, h);
+        if (w > 0 && h > 0) velvet = new RadialGradient(w * .35f, h * .2f, Math.max(w, h),
+            0xff32495f, 0xff101c2b, Shader.TileMode.CLAMP);
+    }
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight(); if (w <= 0 || h <= 0) return;
         boolean animate = active && Ui.animationsEnabled(getContext());
         long now = android.os.SystemClock.uptimeMillis();
         float dt = lastFrame == 0 ? 0 : Math.min(.04f, (now - lastFrame) / 1000f); lastFrame = now;
         if (animate) { phase += dt; liquid.step(dt, tilt); }
-        paint.setShader(new RadialGradient(w * .35f, h * .20f, Math.max(w, h), 0xff294b48, 0xff101c1d, Shader.TileMode.CLAMP));
+        paint.setShader(velvet);
         c.drawRoundRect(0, 0, w, h, Ui.dp(getContext(), 22), Ui.dp(getContext(), 22), paint); paint.setShader(null);
         // A slow constellation on the velvet, without flashing or full-screen luminance changes.
         for (int i = 0; i < 28; i++) {
@@ -125,13 +130,13 @@ final class KeepsakeView extends View implements SensorEventListener {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 pressed = true; if (mode == COIN) coin.squash = .10f;
                 downX = lastX = x; downY = lastY = y; lastMove = e.getEventTime(); dragging = false; return true;
             case MotionEvent.ACTION_MOVE:
                 if (Math.hypot(x - downX, y - downY) > Ui.dp(getContext(), 7)) dragging = true;
                 if (dragging) {
                     soundArmed = true;
-                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                     float dx = x - lastX, dy = y - lastY;
                     float dt = Math.max(.008f, (e.getEventTime() - lastMove) / 1000f);
                     yaw += dx * .55f; pitch = Math.max(-55, Math.min(55, pitch - dy * .25f));

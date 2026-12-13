@@ -246,6 +246,12 @@ public class ArtworkView extends View implements SensorEventListener {
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (!isZoomed() && !loupeEnabled && getParent() != null) {
+                    float vertical = Math.abs(ev.getY() - downY);
+                    if (vertical > Ui.dp(getContext(), 14) && vertical > Math.abs(ev.getX() - downX) * 1.5f) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                }
                 float dx = ev.getX() - touchX;
                 float dy = ev.getY() - touchY;
                 touchX = ev.getX();

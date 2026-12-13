@@ -7,6 +7,7 @@
     android:updatePeriodMillis="3600000"
     android:configure="com.lumora.app.WidgetConfigureActivity"
     android:widgetFeatures="reconfigurable"
+    android:previewImage="@drawable/preview_widget_wide"
     android:initialLayout="@layout/widget_wide"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
