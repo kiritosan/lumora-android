@@ -6,7 +6,7 @@ import android.test.ActivityInstrumentationTestCase2;
 import android.view.View;
 
 /**
- * 冒烟：启动、三页签切换、外部 intent 只消费一次。
+ * 冒烟：启动、四页签切换、外部 intent 只消费一次。
  * 覆盖范围说明：启动/页签/intent 消费标记在进程内可断言；
  * 真实图片导入落盘已在 ImageRepositoryTest 覆盖，
  * 编辑草稿交互依赖真实触摸链路，未在本类内模拟（不冒充已测）。
@@ -30,12 +30,16 @@ public final class MainActivitySmokeTest
     public void testSwitchAllTabs() throws Throwable {
         final MainActivity a = getActivity();
         assertNotNull(a);
-        final int[] ids = {R.id.nav_table, R.id.nav_mine, R.id.nav_home};
+        final int[] ids = {R.id.nav_table, R.id.nav_desktop, R.id.nav_mine, R.id.nav_home};
         for (final int id : ids) {
             runTestOnUiThread(() -> {
                 View cell = a.findViewById(id);
                 assertNotNull(cell);
                 cell.performClick();
+                assertTrue(cell.isSelected());
+                if (id == R.id.nav_desktop) {
+                    assertEquals("桌面页签，已选中", cell.getContentDescription().toString());
+                }
             });
             getInstrumentation().waitForIdleSync();
         }

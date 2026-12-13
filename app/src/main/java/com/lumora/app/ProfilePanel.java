@@ -12,7 +12,7 @@ import android.widget.TextView;
 
 import java.util.List;
 
-/** 「我的」：统计、偏好开关、离线说明、桌面小组件指引、SAF 备份/恢复。 */
+/** 「我的」：统计、偏好开关、离线说明、SAF 备份/恢复。 */
 public final class ProfilePanel extends FrameLayout {
 
     public interface Host {
@@ -47,23 +47,17 @@ public final class ProfilePanel extends FrameLayout {
         scroll.addView(root);
         addView(scroll);
 
-        root.addView(Ui.eyebrow(ctx, "KEEPER · 我的"));
-        root.addView(Ui.spacer(ctx, 8));
-        root.addView(Ui.serifBold(ctx, "时光的收藏家", 30f, Ui.INK));
+        root.addView(Ui.serifBold(ctx, "我的收藏", 26, Ui.INK));
         root.addView(Ui.spacer(ctx, 6));
         statsTv = Ui.text(ctx, "", 13f, Ui.MUTED);
         root.addView(statsTv);
         root.addView(Ui.spacer(ctx, 20));
         LinearLayout pass = surface(ctx);
-        pass.setBackground(Ui.rounded(ctx, Ui.INK, 26, null, 0));
-        TextView passLabel = Ui.eyebrow(ctx, "LUMORA · PRIVATE COLLECTION");
+        pass.setBackground(new AstralBackdrop());
+        TextView passLabel = Ui.eyebrow(ctx, "个人收藏  /  不含示例");
         passLabel.setTextColor(Ui.CHAMPAGNE);
         pass.addView(passLabel);
         pass.addView(Ui.spacer(ctx, 20));
-        TextView quote = Ui.serif(ctx, "收藏的不是远方，\n是你认真看过的日常。", 23, Ui.PAPER);
-        quote.setLineSpacing(Ui.dp(ctx, 5), 1);
-        pass.addView(quote);
-        pass.addView(Ui.spacer(ctx, 22));
         LinearLayout metrics = Ui.hbox(ctx);
         countTv = metric(ctx, metrics, "藏品");
         favoriteTv = metric(ctx, metrics, "心动");
@@ -76,7 +70,7 @@ public final class ProfilePanel extends FrameLayout {
         root.addView(Ui.spacer(ctx, 28));
 
         // 偏好
-        root.addView(Ui.eyebrow(ctx, "ATMOSPHERE · 感受光"));
+        root.addView(Ui.eyebrow(ctx, "交互偏好"));
         root.addView(Ui.spacer(ctx, 10));
         LinearLayout prefs = surface(ctx);
         tiltSw = toggleRow(ctx, prefs, "倾斜追光",
@@ -99,7 +93,7 @@ public final class ProfilePanel extends FrameLayout {
         root.addView(Ui.spacer(ctx, 24));
 
         // 备份
-        root.addView(Ui.eyebrow(ctx, "BACKUP · 本地备份"));
+        root.addView(Ui.eyebrow(ctx, "本地备份"));
         root.addView(Ui.spacer(ctx, 10));
         LinearLayout backup = surface(ctx);
         LinearLayout br = Ui.hbox(ctx);
@@ -129,27 +123,15 @@ public final class ProfilePanel extends FrameLayout {
 
         root.addView(Ui.spacer(ctx, 24));
 
-        // 小组件指引
-        root.addView(Ui.eyebrow(ctx, "WIDGETS · 把光留在桌面"));
-        root.addView(Ui.spacer(ctx, 10));
-        LinearLayout widgetInfo = surface(ctx);
-        widgetInfo.addView(Ui.text(ctx,
-            "长按桌面空白处 → 小组件 → 拾光。可选「一瞬」方形、「光景」横幅或"
-                + "「今日一藏」画廊卡片；均可缩放。点画面进入藏品，点「下一件」在桌面浏览。"
-                + "每个小组件独立记住当前藏品，不改动藏馆数据。",
-            13f, Ui.INK_SOFT));
-        root.addView(widgetInfo);
-        root.addView(Ui.spacer(ctx, 24));
-
         // 隐私
-        root.addView(Ui.eyebrow(ctx, "PRIVACY · 离线说明"));
+        root.addView(Ui.eyebrow(ctx, "离线与隐私"));
         root.addView(Ui.spacer(ctx, 8));
         root.addView(Ui.text(ctx,
             "拾光完全离线运行：不联网、不上传、无统计。照片与藏品数据只保存在本机应用私有目录；"
                 + "分享图片经系统分享面板发出后才离开本机。当前版本不含网页版藏品的自动迁移与云端同步。",
             13f, Ui.INK_SOFT));
         root.addView(Ui.spacer(ctx, 24));
-        root.addView(Ui.text(ctx, "Lumora · 拾光 2.0 · 器物与光的私人展室", 11f, Ui.MUTED));
+        root.addView(Ui.text(ctx, "Lumora  ·  拾光", 11f, Ui.MUTED));
     }
 
     private static TextView metric(Context ctx, LinearLayout row, String label) {
@@ -204,7 +186,7 @@ public final class ProfilePanel extends FrameLayout {
         daysTv.setText(String.valueOf(CollectionInsights.activeDays(items)));
         journal.setItems(items);
         statsTv.setText(String.format(java.util.Locale.ROOT,
-            "共 %d 件藏品 · 心动 %d 件 · 照片 %d 张", items.size(), fav, photo));
+            "含示例共 %d 件 · 心动 %d 件 · 照片 %d 张", items.size(), fav, photo));
     }
 
     public void setBusy(boolean busy) {

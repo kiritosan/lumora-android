@@ -13,7 +13,6 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -92,18 +91,28 @@ public final class HomePanel extends ScrollView {
         build(ctx);
     }
 
+    private LinearLayout filters;
+    private TextView filterControl;
+    private android.widget.Button studyB;
+
     private void build(Context ctx) {
         setFillViewport(true);
         content = Ui.vbox(ctx);
-        content.setPadding(Ui.dp(ctx, 22), Ui.dp(ctx, 20), Ui.dp(ctx, 22), Ui.dp(ctx, 28));
         addView(content);
-
-        LinearLayout brandRow = Ui.hbox(ctx);
-        brandRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView brand = Ui.serifBold(ctx, "Lumora", 30f, Ui.INK);
-        brandRow.addView(brand, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Button studyB = Ui.button(ctx, "掌心把玩", false);
+        setVerticalScrollBarEnabled(false);
+        LinearLayout masthead = Ui.vbox(ctx);
+        masthead.setPadding(Ui.dp(ctx, 20), Ui.dp(ctx, 20), Ui.dp(ctx, 20), Ui.dp(ctx, 18));
+        masthead.setBackground(new AstralBackdrop());
+        LinearLayout brandRow = Ui.actions(ctx);
+        LinearLayout title = Ui.vbox(ctx);
+        TextView brand = Ui.eyebrow(ctx, "LUMORA");
+        brand.setTextColor(Ui.CHAMPAGNE);
+        title.addView(brand);
+        android.content.res.Configuration screen = getResources().getConfiguration();
+        boolean narrow = screen.screenWidthDp < 300 * screen.fontScale;
+        title.addView(Ui.serifBold(ctx, narrow ? "藏馆" : "拾光藏馆", 25, Ui.PAPER));
+        brandRow.addView(title, Ui.equal());
+        studyB = Ui.darkButton(ctx, "展盘", false);
         studyB.setContentDescription("打开掌心物理把玩沙盘");
         studyB.setOnClickListener(v -> {
             if (!all.isEmpty()) {
@@ -113,33 +122,25 @@ public final class HomePanel extends ScrollView {
         });
         LinearLayout.LayoutParams studyLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        studyLp.rightMargin = Ui.dp(ctx, 8);
         brandRow.addView(studyB, studyLp);
-        addB = Ui.button(ctx, "＋ 拾取", true);
+        addB = Ui.darkButton(ctx, narrow ? "拾取" : "＋ 拾取", true);
         addB.setId(R.id.add_photo);
         addB.setContentDescription("从相册或相机拾取新照片");
         addB.setOnClickListener(v -> host.onRequestAdd());
         brandRow.addView(addB, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        content.addView(brandRow);
-        TextView sub = Ui.eyebrow(ctx, "拾光 · 口袋里的光影藏馆　" + Ui.dateCompact(System.currentTimeMillis()));
-        content.addView(sub);
-        content.addView(Ui.spacer(ctx, 10));
-        TextView heading = Ui.serif(ctx, "把片刻，\n藏进光里。", 34f, Ui.INK);
-        heading.setLineSpacing(Ui.dp(ctx, 6), 1f);
-        LinearLayout cover = Ui.hbox(ctx);
-        cover.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        cover.addView(heading, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        cover.addView(new GalleryEmblem(ctx), new LinearLayout.LayoutParams(Ui.dp(ctx, 102), Ui.dp(ctx, 138)));
-        content.addView(cover);
-        content.addView(Ui.spacer(ctx, 12));
-        summary = Ui.text(ctx, "每一个平凡的日子，都有值得收藏的光。", 12f, Ui.MUTED);
-        content.addView(summary);
-        content.addView(Ui.spacer(ctx, 20));
+        masthead.addView(brandRow);
+        summary = Ui.text(ctx, "", 13, 0xffd3dce6);
+        masthead.addView(Ui.spacer(ctx, 8));
+        masthead.addView(summary);
+        content.addView(masthead);
+        LinearLayout body = Ui.vbox(ctx);
+        body.setPadding(Ui.dp(ctx, 16), Ui.dp(ctx, 16), Ui.dp(ctx, 16), Ui.dp(ctx, 24));
+        content.addView(body);
 
         // 搜索
         search = new EditText(ctx);
-        search.setHint("搜标题、手记或编号…");
+        search.setHint(narrow ? "搜索藏品" : "搜标题、手记或编号…");
         search.setHintTextColor(Ui.MUTED);
         search.setTextColor(Ui.INK);
         search.setTextSize(14f);
@@ -147,7 +148,7 @@ public final class HomePanel extends ScrollView {
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setMinHeight(Ui.dp(ctx, 48));
         search.setContentDescription("搜索藏品");
-        search.setBackground(Ui.rounded(ctx, Ui.CARD, 22, Ui.LINE, 1));
+        search.setBackground(Ui.rounded(ctx, Ui.CARD, 9, Ui.LINE, 1));
         search.setPadding(Ui.dp(ctx, 18), 0, Ui.dp(ctx, 18), 0);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
@@ -165,36 +166,41 @@ public final class HomePanel extends ScrollView {
             search.clearFocus();
             return true;
         });
-        content.addView(search, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        content.addView(Ui.spacer(ctx, 14));
-
-        // 筛选 chips：横向滚动，窄屏不截断
-        HorizontalScrollView chipScroll = new HorizontalScrollView(ctx);
-        chipScroll.setHorizontalScrollBarEnabled(false);
-        chipsRow = Ui.hbox(ctx);
-        chipScroll.addView(chipsRow);
-        content.addView(chipScroll, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        content.addView(Ui.spacer(ctx, 18));
-
+        LinearLayout searchBar = Ui.actions(ctx);
+        searchBar.addView(search, Ui.equal());
+        filterControl = Ui.chip(ctx, "筛选", false);
+        searchBar.addView(filterControl);
+        body.addView(searchBar);
+        filters = Ui.vbox(ctx);
+        filters.addView(Ui.spacer(ctx, 12));
+        chipsRow = Ui.vbox(ctx);
+        filters.addView(chipsRow);
+        filters.setVisibility(GONE);
+        body.addView(filters);
+        filterControl.setOnClickListener(v -> {
+            boolean show = filters.getVisibility() != VISIBLE;
+            filters.setVisibility(show ? VISIBLE : GONE);
+            if (show) Ui.reveal(filters);
+            renderChips(ctx);
+        });
         renderChips(ctx);
-        content.addView(Ui.hairline(ctx));
-        content.addView(Ui.spacer(ctx, 16));
+        body.addView(Ui.spacer(ctx, 16));
 
         // 精选卡
         featuredCard = new FrameLayout(ctx);
-        featuredCard.setBackground(Ui.glass(ctx, 26));
-        featuredCard.setElevation(Ui.dp(ctx, 7));
+        featuredCard.setBackground(Ui.darkGlass(ctx, 12));
+        featuredCard.setElevation(Ui.dp(ctx, 3));
         featuredCard.setClipToOutline(true);
         featuredArt = new ArtworkView(ctx);
         featuredArt.setInteractive(false);
-        int featH = (int) (Ui.contentWidth(ctx) * 0.62f);
+        featuredArt.setBackground(Ui.rounded(ctx, Ui.INK, 10, null, 0));
+        int featH = (int) (Ui.contentWidth(ctx) * 0.50f);
         featuredCard.addView(featuredArt, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, featH));
-        content.addView(featuredCard);
-        featuredTitle = Ui.serifBold(ctx, "", 20f, Ui.INK);
+        body.addView(featuredCard);
+        featuredTitle = Ui.serifBold(ctx, "", 19f, Ui.PAPER);
         featuredMeta = Ui.eyebrow(ctx, "");
+        featuredMeta.setTextColor(Ui.CHAMPAGNE);
         LinearLayout ft = Ui.vbox(ctx);
         ft.setPadding(Ui.dp(ctx, 18), Ui.dp(ctx, 16), Ui.dp(ctx, 18), Ui.dp(ctx, 18));
         ft.addView(featuredMeta);
@@ -204,12 +210,12 @@ public final class HomePanel extends ScrollView {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ftp.topMargin = featH;
         featuredCard.addView(ft, ftp);
-        featuredNote = Ui.text(ctx, "", 12f, Ui.MUTED);
+        featuredNote = Ui.text(ctx, "", 13f, 0xffd3dce6);
         featuredNote.setMaxLines(2);
         featuredNote.setEllipsize(android.text.TextUtils.TruncateAt.END);
         ft.addView(Ui.spacer(ctx, 6));
         ft.addView(featuredNote);
-        Ui.touchSurface(ctx, featuredCard, 26);
+        Ui.touchSurface(ctx, featuredCard, 12);
         featuredCard.setOnLongClickListener(v -> {
             if (featured != null) showActions(featured);
             return true;
@@ -217,40 +223,32 @@ public final class HomePanel extends ScrollView {
         featuredCard.setOnClickListener(v -> {
             if (featured != null) host.onOpen(featured);
         });
-        content.addView(Ui.spacer(ctx, 20));
+        ((LinearLayout.LayoutParams) featuredCard.getLayoutParams()).bottomMargin = Ui.dp(ctx, 14);
 
         LinearLayout collectionHeading = Ui.hbox(ctx);
         collectionHeading.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        collectionHeading.addView(Ui.eyebrow(ctx, "COLLECTION · 藏馆"),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        resultCount = Ui.text(ctx, "", 12f, Ui.MUTED);
+        resultCount = Ui.serifBold(ctx, "", 17f, Ui.INK);
         resultCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        collectionHeading.addView(resultCount);
-        content.addView(collectionHeading);
-        content.addView(Ui.spacer(ctx, 10));
-        HorizontalScrollView lensScroll = new HorizontalScrollView(ctx);
-        lensScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout controls = Ui.hbox(ctx);
+        collectionHeading.addView(resultCount, Ui.equal());
+        body.addView(collectionHeading);
+        body.addView(Ui.spacer(ctx, 10));
+        LinearLayout controls = Ui.actions(ctx);
         galleryControl = Ui.chip(ctx, "画廊", true);
         galleryControl.setId(R.id.view_gallery);
-        timelineControl = Ui.chip(ctx, "时间档案", false);
+        timelineControl = Ui.chip(ctx, "时间", false);
         timelineControl.setId(R.id.view_timeline);
         galleryControl.setOnClickListener(v -> setLens(0));
         timelineControl.setOnClickListener(v -> setLens(1));
-        controls.addView(galleryControl);
-        controls.addView(gap(ctx));
-        controls.addView(timelineControl);
-        controls.addView(gap(ctx));
-        paletteControl = Ui.chip(ctx, "收藏色谱", false);
+        controls.addView(galleryControl, Ui.equal());
+        controls.addView(timelineControl, Ui.equal());
+        paletteControl = Ui.chip(ctx, "色谱", false);
         paletteControl.setId(R.id.view_palette);
         paletteControl.setOnClickListener(v -> setLens(2));
-        controls.addView(paletteControl);
-        controls.addView(gap(ctx));
-        notesControl = Ui.chip(ctx, "手记展览", false);
+        controls.addView(paletteControl, Ui.equal());
+        notesControl = Ui.chip(ctx, "手记", false);
         notesControl.setId(R.id.view_notes);
         notesControl.setOnClickListener(v -> setLens(3));
-        controls.addView(notesControl);
-        controls.addView(gap(ctx));
+        controls.addView(notesControl, Ui.equal());
         sortControl = Ui.chip(ctx, "最近入藏 ▾", false);
         sortControl.setId(R.id.collection_sort);
         sortControl.setOnClickListener(v -> new AlertDialog.Builder(ctx)
@@ -262,19 +260,16 @@ public final class HomePanel extends ScrollView {
                     dialog.dismiss();
                     render();
                 }).setNegativeButton("取消", null).show());
-        controls.addView(sortControl);
-        lensScroll.addView(controls);
-        content.addView(lensScroll);
-        content.addView(Ui.spacer(ctx, 8));
-        content.addView(Ui.text(ctx, "轻触赏光 · 长按藏品可心动、编辑或分享", 11, Ui.MUTED));
-        content.addView(Ui.spacer(ctx, 12));
+        collectionHeading.addView(sortControl);
+        body.addView(controls);
+        body.addView(Ui.spacer(ctx, 14));
 
         grid = Ui.vbox(ctx);
-        content.addView(grid);
+        body.addView(grid);
 
         stateTv = Ui.text(ctx, "", 14f, Ui.MUTED);
         stateTv.setPadding(0, Ui.dp(ctx, 10), 0, 0);
-        content.addView(stateTv);
+        body.addView(stateTv);
     }
 
     // ---- 数据 ----
@@ -306,6 +301,7 @@ public final class HomePanel extends ScrollView {
     // ---- 状态保存/恢复（搜索词 + 筛选 + 滚动）----
 
     public void saveState(Bundle out) {
+        out.putBoolean("homeFilters", filters.getVisibility() == VISIBLE);
         out.putInt("homeSort", sort);
         out.putBoolean("homeTimeline", timeline);
         out.putInt("homeLens", lens);
@@ -326,6 +322,7 @@ public final class HomePanel extends ScrollView {
         onlyOwn = in.getBoolean("homeOwn", false);
         int m = in.getInt("homeMat", -1);
         material = m < 0 ? null : m;
+        filters.setVisibility(in.getBoolean("homeFilters") ? VISIBLE : GONE);
         search.setText(query);
         renderChips(getContext());
         render();
@@ -349,11 +346,17 @@ public final class HomePanel extends ScrollView {
 
     private void renderChips(Context ctx) {
         chipsRow.removeAllViews();
+        int count = (onlyOwn ? 1 : 0) + (onlyFav ? 1 : 0) + (material == null ? 0 : 1);
+        filterControl.setText(count == 0 ? "筛选" : "筛选 " + count);
+        Ui.restyleChip(ctx, filterControl, count > 0 || filters.getVisibility() == VISIBLE);
+        chipsRow.addView(Ui.actions(ctx));
         addChip(ctx, "全部", material == null && !onlyFav && !onlyOwn,
             () -> { material = null; onlyFav = false; onlyOwn = false; });
         addChip(ctx, "我的收藏", onlyOwn, () -> { onlyOwn = !onlyOwn; });
         addChip(ctx, "♥ 心动", onlyFav,
             () -> { onlyFav = !onlyFav; });
+        chipsRow.addView(Ui.spacer(ctx, 10));
+        chipsRow.addView(Ui.actions(ctx));
         String[] names = {"蜜金", "海盐", "银雾"};
         for (int i = 0; i < names.length; i++) {
             final int m = i;
@@ -370,22 +373,23 @@ public final class HomePanel extends ScrollView {
             renderChips(ctx);
             render();
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = Ui.dp(ctx, 8);
-        chipsRow.addView(chip, lp);
+        LinearLayout row = (LinearLayout) chipsRow.getChildAt(chipsRow.getChildCount() - 1);
+        row.addView(chip, Ui.equal());
     }
 
     private void render() {
         boundThumbs.clear();
         final int gen = ++bindGen;
         Context ctx = getContext();
+        studyB.setEnabled(!all.isEmpty());
+        studyB.setAlpha(all.isEmpty() ? .5f : 1f);
         addB.setEnabled(!loading && storeError == null);
-        Ui.restyleChip(ctx, galleryControl, lens == 0);
-        Ui.restyleChip(ctx, paletteControl, lens == 2);
-        Ui.restyleChip(ctx, notesControl, lens == 3);
-        Ui.restyleChip(ctx, timelineControl, timeline);
+        Ui.tab(ctx, galleryControl, lens == 0);
+        Ui.tab(ctx, paletteControl, lens == 2);
+        Ui.tab(ctx, notesControl, lens == 3);
+        Ui.tab(ctx, timelineControl, timeline);
         sortControl.setText(CollectionInsights.SORT_NAMES[sort] + " ▾");
+        sortControl.setContentDescription("排序，" + CollectionInsights.SORT_NAMES[sort]);
         resultCount.setText(loading ? "整理中" : (storeError != null ? "暂不可用" : ""));
 
         if (loading && storeError == null) {
@@ -409,7 +413,7 @@ public final class HomePanel extends ScrollView {
         resultCount.setText(searching ? items.size() + " / " + all.size() + " 件" : all.size() + " 件藏品");
         int personal = 0;
         for (Item item : all) if (!item.sample) personal++;
-        summary.setText(personal == 0 ? "从一束光开始，慢慢建起你的私人藏馆。"
+        summary.setText(personal == 0 ? "点「拾取」收藏第一张照片"
             : "已珍藏 " + personal + " 个片刻 · 在 " + CollectionInsights.activeDays(all) + " 个日子里发现光");
 
         // A daily reunion, independent of sort and hidden while narrowing results.
@@ -731,6 +735,7 @@ public final class HomePanel extends ScrollView {
      * 没有则登记视图 → 后台解码 → 仅当该视图仍绑定同名照片才回写。
      */
     private void bindThumb(ArtworkView view, Item it, int gen) {
+        view.setPresentation(DisplayFrame.EDGE, it.isPhoto());
         if (!it.isPhoto()) {
             view.setPhotoState(ArtworkRenderer.PHOTO_OK);
             view.setItem(it, null);

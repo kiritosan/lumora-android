@@ -30,4 +30,5 @@
     <item name="keepsake_nudge" type="id" />
     <item name="keepsake_sound" type="id" />
     <item name="keepsake_color" type="id" />
+    <item name="nav_desktop" type="id" />
 </resources>

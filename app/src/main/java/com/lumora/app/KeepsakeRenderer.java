@@ -120,12 +120,12 @@ final class KeepsakeRenderer {
             // Three narrow spectral ribbons and a broad dome reflection track the viewing angle.
             float sweep = (float) Math.sin(phase * .8f + yaw * .025f) * radius;
             p.setShader(new LinearGradient(sweep - radius * .48f, -radius, sweep + radius * .38f, radius,
-                new int[]{0x00ffffff, 0x22b7e7ee, 0x85fff6d7, 0x30e5bce8, 0x00ffffff},
+                new int[]{0x00ffffff, 0x12b7e7ee, 0x38fff6d7, 0x16e5bce8, 0x00ffffff},
                 null, Shader.TileMode.CLAMP));
             c.drawRect(rect, p); p.setShader(null);
             p.setShader(new RadialGradient(-radius * .35f + yaw * radius / 130,
                 -radius * .55f + pitch * radius / 140, radius * 1.3f,
-                new int[]{0x6affffff, 0x08ffffff, 0x260d2725}, null, Shader.TileMode.CLAMP));
+                new int[]{0x45ffffff, 0x06ffffff, 0x260d2725}, null, Shader.TileMode.CLAMP));
             c.drawRect(rect, p); p.setShader(null);
             c.restore();
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1, radius * .018f));

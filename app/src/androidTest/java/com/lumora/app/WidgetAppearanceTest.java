@@ -51,4 +51,54 @@ public final class WidgetAppearanceTest extends InstrumentationTestCase {
             }
         });
     }
+
+    public void testMinimumCompactHasTwoSeparatedTouchTargets() throws Throwable {
+        runTestOnUiThread(() -> {
+            Context context = getInstrumentation().getTargetContext();
+            Item first = Item.newProcedural("海岸", "只在手记样式可见", Item.MATERIAL_SEA, 1);
+            Item second = Item.newProcedural("日落", "", Item.MATERIAL_GOLD, 0);
+            java.util.List<Item> items = java.util.Arrays.asList(first, second);
+            WidgetExhibit exhibit = new WidgetExhibit();
+            exhibit.style = 2;
+            View view = LumoraWidget.compose(context, 110, 110, first, items, exhibit, 0).apply(context, null);
+            TextView note = view.findViewById(R.id.widget_note);
+            assertEquals(first.note, note.getText().toString());
+            assertActions(context, view, 110, 110, R.id.widget_configure, R.id.widget_next);
+            exhibit.style = 4;
+            LumoraWidget.compose(context, 110, 110, first, items, exhibit, 0).reapply(context, view);
+            assertEquals("", note.getText().toString());
+            assertEquals(View.GONE, note.getVisibility());
+            assertActions(context, view, 110, 110, R.id.widget_configure, R.id.widget_interact);
+            View wide = LumoraWidget.compose(context, 400, 156, first, items, exhibit, 0).apply(context, null);
+            assertActions(context, wide, 400, 156, R.id.widget_configure, R.id.widget_previous,
+                R.id.widget_interact, R.id.widget_next);
+            exhibit.pinned = first.id;
+            LumoraWidget.compose(context, 400, 156, first, items, exhibit, 0).reapply(context, wide);
+            assertActions(context, wide, 400, 156, R.id.widget_configure, R.id.widget_interact);
+        });
+    }
+
+    private static void assertActions(Context context, View view, int widthDp, int heightDp, int... expected) {
+        int width = Ui.dp(context, widthDp);
+        int height = Ui.dp(context, heightDp);
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
+        int lastRight = -Ui.dp(context, 8);
+        int count = 0;
+        for (int id : new int[]{R.id.widget_configure, R.id.widget_previous, R.id.widget_interact, R.id.widget_next}) {
+            View button = view.findViewById(id);
+            if (button.getVisibility() == View.GONE) continue;
+            assertTrue(count < expected.length);
+            assertEquals(expected[count++], id);
+            android.graphics.Rect rect = new android.graphics.Rect(0, 0, button.getWidth(), button.getHeight());
+            ((android.view.ViewGroup) view).offsetDescendantRectToMyCoords(button, rect);
+            assertTrue(rect.width() >= Ui.dp(context, 48));
+            assertTrue(rect.height() >= Ui.dp(context, 48));
+            assertTrue(rect.left - lastRight >= Ui.dp(context, 8));
+            assertTrue(rect.right <= width && rect.top >= 0 && rect.bottom <= height);
+            lastRight = rect.right;
+        }
+        assertEquals(expected.length, count);
+    }
 }

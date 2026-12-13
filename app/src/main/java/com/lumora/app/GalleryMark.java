@@ -32,7 +32,7 @@ public final class GalleryMark extends View {
         canvas.save();
         canvas.translate((getWidth() - 32 * scale) / 2, (getHeight() - 32 * scale) / 2);
         canvas.scale(scale, scale);
-        paint.setColor(isSelected() ? Ui.INK : Ui.MUTED);
+        paint.setColor(isSelected() ? Ui.CHAMPAGNE : 0xffc5cedb);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.6f);
         paint.setStrokeCap(Paint.Cap.ROUND);
@@ -47,6 +47,10 @@ public final class GalleryMark extends View {
             canvas.drawRoundRect(6, 5, 26, 27, 4, 4, paint);
             canvas.drawCircle(19, 12, 3, paint);
             canvas.drawPath(hill, paint);
+        } else if (kind == 3) {
+            canvas.drawRoundRect(4, 5, 28, 15, 2, 2, paint);
+            canvas.drawRoundRect(4, 19, 14, 28, 2, 2, paint);
+            canvas.drawRoundRect(18, 19, 28, 28, 2, 2, paint);
         } else {
             canvas.drawCircle(16, 11, 5, paint);
             canvas.drawArc(shoulderOval, 185, 170, false, paint);
@@ -54,7 +58,7 @@ public final class GalleryMark extends View {
         }
         if (isSelected()) {
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.COPPER);
+            paint.setColor(Ui.CHAMPAGNE);
             canvas.drawCircle(28, 5, 2, paint);
         }
         canvas.restore();

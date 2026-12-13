@@ -1,238 +1,285 @@
 package com.lumora.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.ViewGroup;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
-/** Native launcher configuration and reconfiguration; no network or collection mutation. */
+/** An isolated exhibit draft. Only Apply writes display preferences. */
 public final class WidgetConfigureActivity extends Activity {
-    private int widgetId;
+    private int widgetId, width, height, gesture, section;
     private AppState app;
-    private Spinner source, style, selection, theme, badge, palette;
-    private CheckBox daily, personal, photos, notes, fullImage;
-    private Button save;
-    private TextView status;
-    private List<Item> items = new ArrayList<>();
-    private final AppState.DataListener listener = this::dataReady;
     private WidgetExhibit config;
-    private boolean choicesLoaded;
+    private WidgetPreview preview;
+    private String selected;
+    private List<Item> items = new ArrayList<>();
+    private List<Item> matches = new ArrayList<>();
+    private final AppState.DataListener listener = this::dataReady;
+    private final TextView[] tabs = new TextView[2];
+    private LinearLayout options;
+    private TextView status;
+    private ScrollView scroll;
+    private Button save;
+    private boolean conflict;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setResult(RESULT_CANCELED);
         widgetId = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
-        AppWidgetProviderInfo info = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId);
+        AppWidgetManager manager = AppWidgetManager.getInstance(this);
+        AppWidgetProviderInfo info = manager.getAppWidgetInfo(widgetId);
         if (widgetId < 0 || info == null || !getPackageName().equals(info.provider.getPackageName())) {
             finish();
             return;
         }
-        config = WidgetExhibit.load(this, widgetId);
         app = AppState.get(this);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackground(Ui.canvasBackground());
-        LinearLayout page = Ui.vbox(this);
-        page.setPadding(Ui.dp(this, 24), Ui.dp(this, 32), Ui.dp(this, 24), Ui.dp(this, 32));
-        page.addView(Ui.eyebrow(this, "DESKTOP EXHIBITION / 桌面展览"));
-        page.addView(Ui.spacer(this, 14));
-        page.addView(Ui.serifBold(this, "让收藏，\n在日常里发光。", 30, Ui.INK));
-        page.addView(Ui.spacer(this, 20));
-        source = spinner(page, "展览范围", WidgetExhibit.SOURCES);
-        source.setSelection(config.source);
-        style = spinner(page, "展陈方式", WidgetExhibit.STYLES);
-        style.setSelection(config.style);
-        theme = spinner(page, "展厅外观", WidgetExhibit.THEMES);
-        theme.setSelection(config.theme);
-        badge = spinner(page, "徽章轮廓（展示架始终使用圆章）", KeepsakeRenderer.SHAPES);
-        badge.setSelection(config.badgeShape);
-        String[] palettes = new String[KeepsakeRenderer.PALETTES.length + 1];
-        palettes[0] = "保留当前自定义配色";
-        System.arraycopy(KeepsakeRenderer.PALETTES, 0, palettes, 1, KeepsakeRenderer.PALETTES.length);
-        palette = spinner(page, "流麻配色 · 更多颜色可在互动工作室调节", palettes);
-        page.addView(Ui.text(this, "圆章架、弹性吧唧、琉光流麻支持桌面点按换姿态；点击画面进入拖动、旋转和声音互动。完整构图选项用于光景与三联样式。", 13, Ui.MUTED));
-        personal = check(page, "只展出我的收藏 · 隐藏示例", config.personalOnly);
-        photos = check(page, "只展出照片藏品", config.photosOnly);
-        notes = check(page, "只展出写有手记的藏品", config.notesOnly);
-        fullImage = check(page, "照片完整构图 · 保留边缘与原色", config.fullImage);
-        page.addView(Ui.text(this, "完整构图以展厅底色留边，不裁切、不加釉光；三联中的每张照片也保留全貌。关闭后使用材质光景。", 13, Ui.MUTED));
-        page.addView(Ui.spacer(this, 14));
-        selection = spinner(page, "固定一件（优先于每日轮换，需符合展览范围）", new String[]{"不固定，随展览轮换"});
-        daily = new CheckBox(this);
-        daily.setText("每日重逢 · 每天换一件精选");
-        daily.setTextColor(Ui.INK);
-        daily.setMinimumHeight(Ui.dp(this, 48));
-        daily.setChecked(config.daily);
-        page.addView(daily);
-        page.addView(Ui.text(this, "三联展陈会从当前作品向后展开，最多展示三件。手记只在选择该样式后显示。每日轮换随系统刷新，可能延后；不使用精确闹钟。", 13, Ui.MUTED));
-        page.addView(Ui.spacer(this, 16));
-        status = Ui.text(this, "正在整理藏品…", 13, Ui.MUTED);
-        status.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
-        page.addView(status);
-        save = Ui.button(this, "把展览放到桌面", true);
-        save.setId(R.id.widget_save);
-        save.setEnabled(false);
-        save.setOnClickListener(v -> {
-            readChoices();
-            int index = selection.getSelectedItemPosition() - 1;
-            config.pinned = index >= 0 && index < items.size() ? items.get(index).id : null;
-            if (config.pinned != null) {
-                boolean matches = false;
-                for (Item item : config.candidates(items)) if (item.id.equals(config.pinned)) matches = true;
-                if (!matches) {
-                    status.setText("固定展品不在所选范围内。请调整展览范围，或选择不固定。");
-                    return;
-                }
-            }
-            config.save(this, widgetId);
-            LumoraWidget.notifyChanged(this);
-            setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
-            finish();
-        });
-        page.addView(Ui.spacer(this, 16));
-        page.addView(save, new LinearLayout.LayoutParams(-1, -2));
-        Button cancel = Ui.button(this, "取消", false);
-        cancel.setOnClickListener(v -> finish());
-        page.addView(Ui.spacer(this, 10));
-        page.addView(cancel, new LinearLayout.LayoutParams(-1, -2));
-        scroll.addView(page, new ViewGroup.LayoutParams(-1, -2));
-        setContentView(scroll);
-        if (state != null) {
-            source.setSelection(state.getInt("source", config.source));
-            style.setSelection(state.getInt("style", config.style));
-            theme.setSelection(state.getInt("theme", config.theme));
-            badge.setSelection(state.getInt("badge", config.badgeShape));
-            config.liquidA = state.getInt("liquidA", config.liquidA);
-            config.liquidB = state.getInt("liquidB", config.liquidB);
-            daily.setChecked(state.getBoolean("daily", config.daily));
-            personal.setChecked(state.getBoolean("personal", config.personalOnly));
-            photos.setChecked(state.getBoolean("photos", config.photosOnly));
-            notes.setChecked(state.getBoolean("notes", config.notesOnly));
-            fullImage.setChecked(state.getBoolean("full", config.fullImage));
-            config.pinned = state.getString("pin", config.pinned);
+        Bundle size = manager.getAppWidgetOptions(widgetId);
+        float density = getResources().getDisplayMetrics().density;
+        width = Math.max(110, size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+            Math.round(info.minWidth / density)));
+        height = Math.max(110, size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+            Math.round(info.minHeight / density)));
+        config = WidgetExhibit.load(this, widgetId);
+        gesture = WidgetExhibit.prefs(this).getInt("gesture_" + widgetId, 0);
+        selected = WidgetExhibit.prefs(this).getString("selection_" + widgetId, null);
+        if (config.daily && !LocalDate.now().toString().equals(WidgetExhibit.prefs(this).getString("day_" + widgetId, null))) {
+            selected = null;
         }
-        AdapterView.OnItemSelectedListener changes = new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { updateSummary(); }
-            @Override public void onNothingSelected(AdapterView<?> parent) { }
-        };
-        for (Spinner spinner : new Spinner[]{source, style, theme, selection, badge, palette}) spinner.setOnItemSelectedListener(changes);
-        for (CheckBox check : new CheckBox[]{daily, personal, photos, notes, fullImage}) {
-            check.setOnCheckedChangeListener((button, checked) -> updateSummary());
+        if (state != null && state.containsKey("draft")) {
+            config = new WidgetExhibit(state.getBundle("draft"));
+            gesture = state.getInt("gesture");
+            selected = state.getString("selected");
+            section = state.getInt("section");
         }
+        build();
         app.ensureLoaded();
     }
 
-    private CheckBox check(LinearLayout page, String label, boolean checked) {
-        CheckBox box = new CheckBox(this);
-        box.setText(label);
-        box.setTextColor(Ui.INK);
-        box.setMinimumHeight(Ui.dp(this, 48));
-        box.setChecked(checked);
-        page.addView(box);
-        return box;
-    }
-
-    private void readChoices() {
-        config.source = source.getSelectedItemPosition();
-        config.style = style.getSelectedItemPosition();
-        config.theme = theme.getSelectedItemPosition();
-        config.badgeShape = badge.getSelectedItemPosition();
-        int selectedPalette = palette.getSelectedItemPosition() - 1;
-        if (selectedPalette >= 0 && selectedPalette < KeepsakeRenderer.PALETTES.length) {
-            config.liquidA = KeepsakeRenderer.COLOR_A[selectedPalette];
-            config.liquidB = KeepsakeRenderer.COLOR_B[selectedPalette];
+    private void build() {
+        LinearLayout root = Ui.vbox(this);
+        root.setBackground(Ui.canvasBackground());
+        scroll = new ScrollView(this);
+        LinearLayout page = Ui.vbox(this);
+        preview = new WidgetPreview(this);
+        boolean shortScreen = getResources().getConfiguration().screenHeightDp < 640;
+        (shortScreen ? page : root).addView(preview, new LinearLayout.LayoutParams(-1,
+            Ui.dp(this, Math.min(278, height + 32))));
+        LinearLayout panel = Ui.vbox(this);
+        panel.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 14));
+        page.addView(panel);
+        LinearLayout row = Ui.actions(this);
+        for (int i = 0; i < tabs.length; i++) {
+            int index = i;
+            tabs[i] = Ui.chip(this, i == 0 ? "展陈样式" : "藏品范围", i == section);
+            tabs[i].setOnClickListener(v -> selectSection(index));
+            row.addView(tabs[i], Ui.equal());
         }
-        config.daily = daily.isChecked();
-        config.personalOnly = personal.isChecked();
-        config.photosOnly = photos.isChecked();
-        config.notesOnly = notes.isChecked();
-        config.fullImage = fullImage.isChecked();
+        panel.addView(row);
+        options = Ui.vbox(this);
+        panel.addView(options);
+        scroll.addView(page);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout dock = Ui.vbox(this);
+        dock.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 12));
+        dock.setBackgroundColor(Ui.CARD);
+        status = Ui.text(this, "读取藏品中…", 13, Ui.MUTED);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        dock.addView(status);
+        dock.addView(Ui.spacer(this, 8));
+        LinearLayout actions = Ui.actions(this);
+        Button cancel = Ui.button(this, "取消", false);
+        cancel.setOnClickListener(v -> finish());
+        actions.addView(cancel, Ui.equal());
+        save = Ui.button(this, "应用到桌面", true);
+        save.setId(R.id.widget_save);
+        save.setEnabled(false);
+        save.setOnClickListener(v -> apply());
+        actions.addView(save, new LinearLayout.LayoutParams(0, -2, 2));
+        dock.addView(actions);
+        root.addView(dock);
+        setContentView(root);
     }
 
-    private void updateSummary() {
-        if (!choicesLoaded) return;
-        readChoices();
-        int count = config.candidates(items).size();
-        status.setText("当前匹配 " + count + " 件 · " + WidgetExhibit.THEMES[config.theme]
-            + (count == 0 ? "\n桌面会显示等待展览；新增符合范围的藏品后自动更新。" : "\n点卡片赏光，点“布展”调整；大卡片可浏览上一件。")
-            + "\n筛选有手记不等于展示手记；只有“一页手记”样式会显示正文。");
+    private void apply() {
+        if (conflict || !app.storeReady()) return;
+        if (AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId) == null) {
+            Ui.toast(this, "该组件已移除");
+            finish();
+            return;
+        }
+        config.save(this, widgetId, selected, gesture);
+        LumoraWidget.refresh(this, widgetId);
+        setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
+        finish();
     }
 
-    private Spinner spinner(LinearLayout page, String label, String[] choices) {
-        page.addView(Ui.text(this, label, 14, Ui.INK));
-        Spinner spinner = new Spinner(this);
-        spinner.setContentDescription(label);
-        spinner.setMinimumHeight(Ui.dp(this, 52));
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, choices);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        page.addView(spinner, new LinearLayout.LayoutParams(-1, -2));
-        page.addView(Ui.spacer(this, 14));
-        return spinner;
+    private void selectSection(int index) {
+        section = index;
+        redraw();
+        scroll.smoothScrollTo(0, 0);
+        Ui.reveal(options);
+    }
+
+    private void redraw() {
+        options.removeAllViews();
+        for (int i = 0; i < tabs.length; i++) Ui.tab(this, tabs[i], i == section);
+        if (!app.storeReady()) return;
+        matches = config.candidates(items);
+        options.addView(Ui.spacer(this, 14));
+        if (section == 0) appearance();
+        else collection();
+        showPreview(0);
+    }
+
+    private void appearance() {
+        String[] names = {"光景", "三联", "手记", "圆章架", "弹性章", "流麻"};
+        for (int start : new int[]{0, 3}) {
+            LinearLayout row = Ui.actions(this);
+            for (int i = start; i < start + 3; i++) {
+                int index = i;
+                TextView cell = Ui.chip(this, names[i], i == config.style);
+                cell.setOnClickListener(v -> {
+                    config.style = index;
+                    gesture = 0;
+                    redraw();
+                });
+                row.addView(cell, Ui.equal());
+            }
+            options.addView(row);
+            options.addView(Ui.spacer(this, 10));
+        }
+        if (config.style == 2) {
+            options.addView(Ui.text(this, "此样式会在桌面展示手记正文。", 14, Ui.COPPER));
+            options.addView(Ui.spacer(this, 10));
+        }
+        choose("外观", WidgetExhibit.THEMES, config.theme, n -> config.theme = n);
+        if (config.style < 3) toggle("保留照片全貌和原色", config.fullImage, value -> config.fullImage = value);
+        if (config.style >= 4) choose("轮廓", KeepsakeRenderer.SHAPES, config.badgeShape, n -> config.badgeShape = n);
+        if (config.style == 5) {
+            String[] palettes = new String[KeepsakeRenderer.PALETTES.length + 1];
+            palettes[0] = "保留原有配色";
+            int index = 0;
+            for (int i = 1; i < palettes.length; i++) {
+                palettes[i] = KeepsakeRenderer.PALETTES[i - 1];
+                if (config.liquidA == KeepsakeRenderer.COLOR_A[i - 1]
+                    && config.liquidB == KeepsakeRenderer.COLOR_B[i - 1]) index = i;
+            }
+            choose("流麻配色", palettes, index, n -> {
+                if (n == 0) {
+                    WidgetExhibit original = WidgetExhibit.load(this, widgetId);
+                    config.liquidA = original.liquidA;
+                    config.liquidB = original.liquidB;
+                    return;
+                }
+                config.liquidA = KeepsakeRenderer.COLOR_A[n - 1];
+                config.liquidB = KeepsakeRenderer.COLOR_B[n - 1];
+            });
+        }
+    }
+
+    private void collection() {
+        choose("展览范围", WidgetExhibit.SOURCES, config.source, n -> config.source = n);
+        String[] labels = new String[items.size() + 1];
+        labels[0] = "随展览切换";
+        int pin = 0;
+        for (int i = 0; i < items.size(); i++) {
+            Item item = items.get(i);
+            labels[i + 1] = item.title + "   /   " + item.serial();
+            if (item.id.equals(config.pinned)) pin = i + 1;
+        }
+        final List<Item> choices = items;
+        choose("固定展品", labels, pin, n -> config.pinned = n == 0 ? null : choices.get(n - 1).id);
+        if (config.pinned == null) toggle("每日轮换", config.daily, value -> {
+            config.daily = value;
+            if (value) selected = null;
+        });
+        toggle("隐藏示例", config.personalOnly, value -> config.personalOnly = value);
+        toggle("只看照片", config.photosOnly, value -> config.photosOnly = value);
+        toggle("只看有手记的藏品", config.notesOnly, value -> config.notesOnly = value);
+    }
+
+    private void choose(String title, String[] labels, int index, IntConsumer changed) {
+        LinearLayout choice = Ui.choice(this, title, labels[index]);
+        choice.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(labels, index, (dialog, which) -> {
+                dialog.dismiss();
+                changed.accept(which);
+                redraw();
+            }).setNegativeButton("取消", null).show());
+        options.addView(choice);
+        options.addView(Ui.spacer(this, 10));
+    }
+
+    private void toggle(String title, boolean value, Consumer<Boolean> changed) {
+        Switch control = new Switch(this);
+        control.setText(title);
+        control.setTextColor(Ui.INK);
+        control.setMinHeight(Ui.dp(this, 50));
+        control.setChecked(value);
+        control.setOnCheckedChangeListener((v, checked) -> {
+            changed.accept(checked);
+            redraw();
+        });
+        options.addView(control);
+        options.addView(Ui.spacer(this, 8));
+    }
+
+    private void showPreview(int direction) {
+        LocalDate day = LocalDate.now();
+        Item item = config.choose(matches, selected, direction, day, selected == null ? null : day.toString());
+        selected = item == null ? null : item.id;
+        conflict = config.pinned != null && !config.isPinned(item);
+        save.setEnabled(!conflict);
+        status.setText(conflict ? "固定展品不在范围内，请调整「藏品范围」" :
+            item == null ? "暂无匹配，入藏后自动更新" :
+            WidgetExhibit.STYLES[config.style] + "   /   " + matches.size() + " 件   ·   点按预览试用");
+        preview.render(width, height, new WidgetExhibit(config.snapshot()), matches, item, gesture,
+            () -> selectSection(1 - section), () -> showPreview(1), () -> showPreview(-1),
+            () -> { gesture = (gesture + 1) % 3; showPreview(0); });
     }
 
     private void dataReady() {
         if (!app.storeReady()) {
-            status.setText(app.storeError() == null ? "正在整理藏品…" : app.storeError());
+            if (app.storeError() != null) status.setText(app.storeError());
             save.setEnabled(false);
             return;
         }
-        int oldIndex = selection.getSelectedItemPosition() - 1;
-        String selectedId = choicesLoaded
-            ? (oldIndex >= 0 && oldIndex < items.size() ? items.get(oldIndex).id : null) : config.pinned;
         items = app.store().all();
-        List<String> titles = new ArrayList<>();
-        titles.add("不固定，随展览轮换");
-        int selected = 0;
-        for (Item item : items) {
-            titles.add(item.title + " · " + item.serial());
-            if (item.id.equals(selectedId)) selected = titles.size() - 1;
+        if (config.pinned != null && items.stream().noneMatch(item -> item.id.equals(config.pinned))) {
+            config.pinned = null;
         }
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, titles);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        selection.setAdapter(adapter);
-        selection.setSelection(selected);
-        choicesLoaded = true;
-        updateSummary();
-        save.setEnabled(true);
+        redraw();
     }
 
     @Override protected void onResume() {
         super.onResume();
         if (app != null) { app.register(listener); dataReady(); }
     }
+
     @Override protected void onPause() {
         if (app != null) app.unregister(listener);
         super.onPause();
     }
+
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         if (config == null) return;
-        out.putInt("source", source.getSelectedItemPosition());
-        out.putInt("style", style.getSelectedItemPosition());
-        out.putInt("theme", theme.getSelectedItemPosition());
-        out.putInt("badge", badge.getSelectedItemPosition());
-        readChoices();
-        out.putInt("liquidA", config.liquidA);
-        out.putInt("liquidB", config.liquidB);
-        out.putBoolean("daily", daily.isChecked());
-        out.putBoolean("personal", personal.isChecked());
-        out.putBoolean("photos", photos.isChecked());
-        out.putBoolean("notes", notes.isChecked());
-        out.putBoolean("full", fullImage.isChecked());
-        int i = selection.getSelectedItemPosition() - 1;
-        out.putString("pin", choicesLoaded ? (i >= 0 && i < items.size() ? items.get(i).id : null) : config.pinned);
+        out.putBundle("draft", config.snapshot());
+        out.putString("selected", selected);
+        out.putInt("gesture", gesture);
+        out.putInt("section", section);
     }
 }

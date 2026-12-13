@@ -10,8 +10,8 @@ import java.util.List;
 public final class WidgetExhibit {
     static final String PREFS = "lumora_widget_display";
     public static final String[] SOURCES = {"全部藏品", "只看心动", "蜜金藏品", "海盐藏品", "银雾藏品"};
-    public static final String[] STYLES = {"一件光景", "三联展陈", "一页手记", "圆章展示架", "弹性吧唧", "琉光流麻"};
-    public static final String[] THEMES = {"纸白 · 日光展厅", "夜馆 · 墨青微光", "暖砂 · 琥珀展签"};
+    public static final String[] STYLES = {"一件光景", "三联展陈", "一页手记", "圆章展示架", "弹性徽章", "琉光流麻"};
+    public static final String[] THEMES = {"纸白 · 日光展厅", "夜馆 · 深空鎏金", "暖砂 · 琥珀展签"};
     public int source;
     public int style;
     public boolean daily = true;
@@ -28,8 +28,26 @@ public final class WidgetExhibit {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    static WidgetExhibit defaults(android.content.ComponentName provider) {
+        WidgetExhibit exhibit = new WidgetExhibit();
+        if (provider.getClassName().equals(LumoraWidget.Compact.class.getName())) {
+            exhibit.style = 4;
+            exhibit.theme = 1;
+        } else if (provider.getClassName().equals(LumoraWidget.Wide.class.getName())) {
+            exhibit.style = 1;
+        } else {
+            exhibit.theme = 2;
+        }
+        return exhibit;
+    }
+
     static WidgetExhibit load(Context context, int id) {
         SharedPreferences p = prefs(context);
+        if (!p.contains("style_" + id) && !p.contains("source_" + id) && !p.contains("selection_" + id)) {
+            android.appwidget.AppWidgetProviderInfo info =
+                android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(id);
+            if (info != null) return defaults(info.provider);
+        }
         WidgetExhibit out = new WidgetExhibit();
         out.source = Math.max(0, Math.min(4, p.getInt("source_" + id, 0)));
         out.style = Math.max(0, Math.min(STYLES.length - 1, p.getInt("style_" + id, 0)));
@@ -46,15 +64,54 @@ public final class WidgetExhibit {
         return out;
     }
 
+    public WidgetExhibit() { }
+
+    WidgetExhibit(android.os.Bundle state) {
+        source = state.getInt("source");
+        style = state.getInt("style");
+        theme = state.getInt("theme");
+        daily = state.getBoolean("daily");
+        personalOnly = state.getBoolean("personal");
+        photosOnly = state.getBoolean("photos");
+        notesOnly = state.getBoolean("notes");
+        fullImage = state.getBoolean("full");
+        pinned = state.getString("pin");
+        badgeShape = state.getInt("badge");
+        liquidA = state.getInt("a");
+        liquidB = state.getInt("b");
+    }
+
+    android.os.Bundle snapshot() {
+        android.os.Bundle state = new android.os.Bundle();
+        state.putInt("source", source);
+        state.putInt("style", style);
+        state.putInt("theme", theme);
+        state.putBoolean("daily", daily);
+        state.putBoolean("personal", personalOnly);
+        state.putBoolean("photos", photosOnly);
+        state.putBoolean("notes", notesOnly);
+        state.putBoolean("full", fullImage);
+        state.putString("pin", pinned);
+        state.putInt("badge", badgeShape);
+        state.putInt("a", liquidA);
+        state.putInt("b", liquidB);
+        return state;
+    }
+
     void save(Context context, int id) {
+        save(context, id, null, 0);
+    }
+
+    void save(Context context, int id, String selection, int gesture) {
         prefs(context).edit().putInt("source_" + id, source).putInt("style_" + id, style)
             .putBoolean("daily_" + id, daily).putString("pin_" + id, pinned)
             .putInt("theme_" + id, theme).putBoolean("personal_" + id, personalOnly)
             .putBoolean("photos_" + id, photosOnly).putBoolean("notes_" + id, notesOnly)
             .putBoolean("full_" + id, fullImage)
             .putInt("badge_" + id, badgeShape).putInt("liquidA_" + id, liquidA).putInt("liquidB_" + id, liquidB)
-            .remove("gesture_" + id)
-            .remove("selection_" + id).remove("day_" + id).apply();
+            .putInt("gesture_" + id, gesture)
+            .putString("selection_" + id, selection)
+            .putString("day_" + id, selection == null ? null : LocalDate.now().toString()).apply();
     }
 
     static void remove(Context context, int id) {

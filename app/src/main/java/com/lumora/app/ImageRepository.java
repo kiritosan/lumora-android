@@ -215,6 +215,14 @@ public final class ImageRepository {
     }
 
     public File writeSharePng(Item item, Bitmap photo, int style, boolean note) throws IOException {
+        try {
+            return writeSharePng(item, photo, ShareDesign.poster(style, note));
+        } catch (IllegalArgumentException error) {
+            throw new IOException("分享图渲染失败", error);
+        }
+    }
+
+    File writeSharePng(Item item, Bitmap photo, ShareDesign design) throws IOException {
         if (item == null) {
             throw new IOException("缺少藏品，无法生成分享图");
         }
@@ -224,7 +232,7 @@ public final class ImageRepository {
         }
         final Bitmap bmp;
         try {
-            bmp = ShareCardRenderer.render(item, photo, style, note, ShareCardRenderer.WIDTH);
+            bmp = design.render(item, photo, ShareCardRenderer.WIDTH);
         } catch (IllegalArgumentException | OutOfMemoryError e) {
             throw new IOException("分享图渲染失败", e);
         }

@@ -1,104 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- RemoteViews 只允许基础控件 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="12dp"
+    android:padding="8dp"
     android:background="@drawable/widget_bg">
-
     <ImageView
         android:id="@+id/widget_art"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:layout_margin="3dp"
         android:scaleType="fitCenter"
         android:contentDescription="@string/widget_desc" />
-
-    <TextView
-        android:id="@+id/widget_brand"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="L U M O R A    /    C O L L E C T I O N"
-        android:textColor="#AF7449"
-        android:textSize="9sp" />
-
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:fontFamily="serif"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#183B38"
-        android:textSize="18sp" />
-
-    <TextView
-        android:id="@+id/widget_sub"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:letterSpacing="0.2"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#667265"
-        android:textSize="12sp"
-        android:text="LUMORA / 今日一藏" />
-
-    <TextView
-        android:id="@+id/widget_note"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:fontFamily="serif"
-        android:textSize="13sp"
-        android:textColor="#183B38"
-        android:visibility="gone" />
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:orientation="horizontal">
-        <TextView
-            android:id="@+id/widget_configure"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/widget_configure"
-            android:contentDescription="@string/widget_configure_desc"
-            android:textColor="#183B38"
-            android:textSize="12sp" />
-        <TextView
-            android:id="@+id/widget_previous"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/widget_previous"
-            android:contentDescription="@string/widget_previous_desc"
-            android:textSize="12sp" />
-        <TextView
-            android:id="@+id/widget_interact"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/widget_interact"
-            android:contentDescription="@string/widget_interact_desc"
-            android:textSize="12sp"
-            android:visibility="gone" />
-        <TextView
-            android:id="@+id/widget_next"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:textColor="#183B38"
-            android:textSize="12sp"
-            android:contentDescription="@string/widget_next_desc" />
-    </LinearLayout>
+    <include layout="@layout/widget_label" />
+    <include layout="@layout/widget_controls" />
 </LinearLayout>

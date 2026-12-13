@@ -62,16 +62,17 @@ public final class EditPanel extends FrameLayout {
         root = Ui.vbox(ctx);
         root.setPadding(Ui.dp(ctx, 22), Ui.dp(ctx, 18), Ui.dp(ctx, 22), Ui.dp(ctx, 28));
         scroll.addView(root);
-        addView(scroll);
+        LinearLayout page = Ui.vbox(ctx);
+        addView(page);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        root.addView(Ui.eyebrow(ctx, "EDIT · 展签修改"));
+        root.addView(Ui.eyebrow(ctx, "编辑展签"));
         root.addView(Ui.spacer(ctx, 12));
 
         preview = new ArtworkView(ctx);
         preview.setInteractive(false);
         int ph = (int) (Ui.contentWidth(ctx) * 0.62f);
-        preview.setBackground(Ui.glass(ctx, 24));
-        preview.setClipToOutline(true);
+        preview.setElevation(Ui.dp(ctx, 2));
         root.addView(preview, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ph));
         root.addView(Ui.spacer(ctx, 16));
@@ -134,7 +135,7 @@ public final class EditPanel extends FrameLayout {
         LinearLayout inspiration = Ui.vbox(ctx);
         inspiration.setPadding(Ui.dp(ctx, 14), Ui.dp(ctx, 12), Ui.dp(ctx, 14), Ui.dp(ctx, 12));
         inspiration.setBackground(Ui.rounded(ctx, 0xFFE9EEE5, 16, null, 0));
-        inspiration.addView(Ui.eyebrow(ctx, "A LITTLE PROMPT · 手记灵感"));
+        inspiration.addView(Ui.eyebrow(ctx, "手记灵感"));
         promptTv = Ui.text(ctx, "", 13, Ui.INK_SOFT);
         promptTv.setPadding(0, Ui.dp(ctx, 8), 0, Ui.dp(ctx, 4));
         inspiration.addView(promptTv);
@@ -146,10 +147,12 @@ public final class EditPanel extends FrameLayout {
         root.addView(inspiration);
         root.addView(Ui.spacer(ctx, 10));
 
+        page.addView(Ui.hairline(ctx));
         errTv = Ui.text(ctx, "", 13f, Ui.COPPER);
+        errTv.setPadding(Ui.dp(ctx, 16), Ui.dp(ctx, 8), Ui.dp(ctx, 16), 0);
+        errTv.setBackgroundColor(Ui.CARD);
         errTv.setVisibility(GONE);
-        root.addView(errTv);
-        root.addView(Ui.spacer(ctx, 12));
+        page.addView(errTv);
 
         LinearLayout btns = Ui.hbox(ctx);
         cancelB = Ui.button(ctx, "取消", false);
@@ -160,7 +163,9 @@ public final class EditPanel extends FrameLayout {
         btns.addView(g, new LinearLayout.LayoutParams(Ui.dp(ctx, 10), 1));
         btns.addView(saveB, new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(btns);
+        btns.setPadding(Ui.dp(ctx, 16), Ui.dp(ctx, 10), Ui.dp(ctx, 16), Ui.dp(ctx, 12));
+        btns.setBackgroundColor(Ui.CARD);
+        page.addView(btns);
         root.addView(Ui.spacer(ctx, 12));
 
         deleteB = Ui.button(ctx, "删除此藏品", false);
@@ -199,6 +204,7 @@ public final class EditPanel extends FrameLayout {
                 int n = s == null ? 0 : s.length();
                 tv.setText(String.format(Locale.ROOT, "%d/%d", n, max));
                 tv.setTextColor(n > max ? Ui.COPPER : Ui.MUTED);
+                if (tv == titleCount && (original != null || draftItem != null)) updatePreview();
             }
             @Override public void afterTextChanged(Editable s) {}
         };
@@ -276,6 +282,7 @@ public final class EditPanel extends FrameLayout {
         if (isNew && draftItem != null) {
             draftItem.id = id;
             draftItem.created = created;
+            updatePreview();
         }
     }
 
@@ -300,14 +307,10 @@ public final class EditPanel extends FrameLayout {
     }
 
     private void updatePreview() {
-        Item probe;
-        if (isNew) {
-            probe = draftItem.copy();
-            probe.material = material;
-        } else {
-            probe = original.copy();
-            probe.material = material;
-        }
+        Item probe = currentDraft(titleEt.getText().toString().trim(), "");
+        if (probe == null) return;
+        preview.setPresentation(Settings.displayFrame(getContext()), false);
+        preview.setLamp(Settings.stageLamp(getContext()));
         preview.setItem(probe, stagedBitmap);
     }
 

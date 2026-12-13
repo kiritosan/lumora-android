@@ -45,6 +45,15 @@ public final class ArtworkRenderer {
     public static void drawArtwork(Canvas c, int w, int h, Item item, Bitmap photo,
                                    float tiltX, float tiltY, int photoState) {
         if (w <= 0 || h <= 0) return;
+        drawBase(c, w, h, item, photo, photoState);
+        int material = item != null ? item.material : Item.MATERIAL_GOLD;
+        drawGlaze(c, w, h, material);
+        drawFoil(c, w, h, tiltX, tiltY, material);
+    }
+
+    /** 未上釉的照片或程序画作，供纸卡和徽章共用。 */
+    static void drawBase(Canvas c, int w, int h, Item item, Bitmap photo, int photoState) {
+        if (w <= 0 || h <= 0) return;
         if (item != null && item.isPhoto()) {
             if (photo != null && !photo.isRecycled()) {
                 drawPhotoFill(c, w, h, photo);
@@ -54,12 +63,14 @@ public final class ArtworkRenderer {
         } else {
             drawScene(c, w, h, item != null ? item.artworkSeed : 0);
         }
-        int material = item != null ? item.material : Item.MATERIAL_GOLD;
-        drawGlaze(c, w, h, material);
-        drawFoil(c, w, h, tiltX, tiltY, material);
     }
 
-    /** 卡片/小组件用位图。 */
+    static Bitmap badgeBase(int size, Item item, Bitmap photo) {
+        Bitmap base = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        drawBase(new Canvas(base), size, size, item, photo, PHOTO_FAILED);
+        return base;
+    }
+
     public static Bitmap renderArtBitmap(int w, int h, Item item, Bitmap photo, int photoState) {
         Bitmap out = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);

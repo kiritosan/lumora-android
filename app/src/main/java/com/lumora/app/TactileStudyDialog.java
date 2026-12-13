@@ -19,7 +19,7 @@ import java.util.concurrent.Executor;
 
 /**
  * 「掌心把玩」物理沙盘展室：
- * 将馆藏器物置于天鹅绒暗盘之上，支持手势抛掷、弹性碰撞、失重悬浮、倾斜重力与磁吸/斥力力场。
+ * 将馆藏器物置于天鹅绒暗盘之上，支持手势抛掷、弹性碰撞、失重、倾斜重力与磁吸/斥力力场。
  * 纯只读快照体验，退出后自动释放临时缩略图，绝不改动任何馆藏记录。
  */
 public final class TactileStudyDialog extends Dialog {
@@ -60,7 +60,7 @@ public final class TactileStudyDialog extends Dialog {
         titles.addView(Ui.serifBold(c, "器物与重力沙盘", 22f, Ui.PAPER));
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        Button closeB = Ui.darkButton(c, "收起展盘", false);
+        Button closeB = Ui.darkButton(c, "收起", false);
         closeB.setOnClickListener(v -> dismiss());
         header.addView(closeB);
         root.addView(header);
@@ -80,17 +80,17 @@ public final class TactileStudyDialog extends Dialog {
 
         // 第一排：物理法则开关（重力 / 机身倾斜 / 磁吸力场）
         LinearLayout row1 = Ui.hbox(c);
-        final TextView gravityChip = Ui.darkChip(c, "重力下落", true);
+        final TextView gravityChip = Ui.darkChip(c, "重力", true);
         gravityChip.setId(R.id.tactile_gravity);
-        final TextView tiltChip = Ui.darkChip(c, "倾斜感应", false);
-        final TextView magnetChip = Ui.darkChip(c, "磁力：关", false);
+        final TextView tiltChip = Ui.darkChip(c, "倾斜", false);
+        final TextView magnetChip = Ui.darkChip(c, "磁力关", false);
         magnetChip.setId(R.id.tactile_magnet);
 
         gravityChip.setOnClickListener(v -> {
             boolean next = !tray.isGravityEnabled();
             tray.setGravityEnabled(next);
             Ui.restyleDarkChip(c, gravityChip, next);
-            gravityChip.setText(next ? "重力下落" : "失重悬浮");
+            gravityChip.setText(next ? "重力" : "失重");
         });
         tiltChip.setOnClickListener(v -> {
             boolean next = !tray.isTiltSensorEnabled();
@@ -100,8 +100,8 @@ public final class TactileStudyDialog extends Dialog {
         magnetChip.setOnClickListener(v -> {
             int next = (tray.getMagnetMode() + 1) % 3;
             tray.setMagnetMode(next);
-            String label = next == TactileTrayView.MAGNET_ATTRACT ? "磁力：吸引"
-                : next == TactileTrayView.MAGNET_REPEL ? "磁力：排斥" : "磁力：关";
+            String label = next == TactileTrayView.MAGNET_ATTRACT ? "吸引"
+                : next == TactileTrayView.MAGNET_REPEL ? "排斥" : "磁力关";
             magnetChip.setText(label);
             Ui.restyleDarkChip(c, magnetChip, next != TactileTrayView.MAGNET_OFF);
         });
@@ -114,12 +114,12 @@ public final class TactileStudyDialog extends Dialog {
         root.addView(row1);
         root.addView(Ui.spacer(c, 8));
 
-        // 第二排：瞬间交互动作（轻摇展盘 / 中心施力 / 重新摆放）
+        // 第二排：瞬间交互动作（轻摇展盘 / 脉冲 / 重新摆放）
         LinearLayout row2 = Ui.hbox(c);
-        Button shakeB = Ui.darkButton(c, "轻摇一下", true);
+        Button shakeB = Ui.darkButton(c, "轻摇", true);
         shakeB.setId(R.id.tactile_shake);
-        Button pulseB = Ui.darkButton(c, "中心施力", false);
-        Button resetB = Ui.darkButton(c, "重新陈列", false);
+        Button pulseB = Ui.darkButton(c, "脉冲", false);
+        Button resetB = Ui.darkButton(c, "归位", false);
         shakeB.setOnClickListener(v -> tray.shake());
         pulseB.setOnClickListener(v -> tray.pulseCenter());
         resetB.setOnClickListener(v -> tray.relayout());
@@ -137,7 +137,16 @@ public final class TactileStudyDialog extends Dialog {
             10.5f, 0xFF83918B);
         root.addView(foot);
 
-        setContentView(root);
+        if (c.getResources().getConfiguration().screenHeightDp < 540
+            || c.getResources().getConfiguration().fontScale > 1.3f) {
+            tray.getLayoutParams().height = Ui.dp(c, 238);
+            ((LinearLayout.LayoutParams) tray.getLayoutParams()).weight = 0;
+            android.widget.ScrollView scroll = new android.widget.ScrollView(c);
+            scroll.addView(root);
+            setContentView(scroll);
+        } else {
+            setContentView(root);
+        }
     }
 
     @Override
